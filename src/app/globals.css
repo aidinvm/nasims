@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-olive: #3D4A3A;
+  --color-olive-deep: #2E392C;
+  --color-olive-muted: #50604C;
+  --color-cream: #F5EFE6;
+  --color-cream-soft: #FAF6F0;
+  --color-cream-dark: #E8DEC9;
+  --color-saffron: #C9963B;
+  --color-saffron-light: #DFB25C;
+  --color-terracotta: #C85A32;
+  --color-terracotta-dark: #A94724;
+  --color-iron: #242220;
+  --color-iron-soft: #3B3835;
+  --color-iron-muted: #6E6862;
+
+  --font-serif: var(--font-fraunces), Georgia, serif;
+  --font-sans: var(--font-work-sans), system-ui, sans-serif;
+  --font-mono: var(--font-space-mono), ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #3D4A3A;
+    color: #F5EFE6;
+  }
+
+  body {
+    font-family: var(--font-work-sans), system-ui, sans-serif;
+    background-color: #3D4A3A;
+    color: #F5EFE6;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background-color: #C9963B;
+    color: #242220;
+  }
+}
+
+/* Custom subtle grain texture for editorial warmth */
+.grain-overlay {
+  background-image: radial-gradient(rgba(245, 239, 230, 0.04) 1px, transparent 0);
+  background-size: 20px 20px;
+}
+
+/* Hide scrollbar for clean mobile carousels */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
