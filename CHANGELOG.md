@@ -17,6 +17,10 @@ Every production deployment to **https://nasims.ca** is tracked with an annotate
 
 ## Releases
 
+### `v1.2.0` — 2026-12-13 (Automatic Thu 12 PM – Fri 12 PM MST Ordering Window Lock)
+- **AK Pizza-Style Time-Gated Pre-Ordering:** Added `src/lib/dropWindow.ts` enforced on BOTH storefront UI and server-side checkout API. Outside the 24-hour window (`drop_opens_at` → `drop_closes_at`), ordering is automatically locked (`UPCOMING` / `CLOSED`) while customers can preview the full menu, join the VIP Early-Access list, and add the Thursday 12:00 PM drop to their calendar.
+- **Zero-Refresh Auto-Unlock:** The exact second the Thursday 12:00 PM MST countdown hits zero, `Add to Box` unlocks automatically in the browser.
+
 ### `v1.1.0` — 2026-12-13 (Qualitative Scarcity, Resend Email Engine, .ics Calendar, Box Cap & Demo Reset)
 - **Qualitative Scarcity Labels:** Replaced exact remaining SKU counts on `nasims.ca` with `Available`, `Running Low`, `Almost Gone`, and `Sold Out` (exact numbers remain visible privately inside `/admin`).
 - **AK Pizza / Hotplate Refinements:** Configurable **Max Main Boxes / Order** cap (default `4`), 1-tap **Add Thu Drop to Calendar (`.ics`)** reminder button, and clear >24h cancellation / >15-min late-pickup policy in FAQ & Checkout.

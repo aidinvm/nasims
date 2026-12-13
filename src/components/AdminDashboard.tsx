@@ -41,6 +41,7 @@ import {
   PaymentStatus,
   PickupSlot,
 } from "@/lib/types";
+import { getEffectiveStoreState } from "@/lib/dropWindow";
 
 interface PeriodStat {
   orderCount: number;
@@ -822,9 +823,14 @@ export function AdminDashboard() {
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs font-bold uppercase tracking-wider text-[#E2B660]">
-                      Currently Live on nasims.ca
+                      Currently Live on nasims.ca •{" "}
+                      {getEffectiveStoreState(data.drop).state}
                     </p>
                     <h2 className="mt-0.5 text-xl font-extrabold">{data.drop.title}</h2>
+                    <p className="mt-1 text-[11px] text-[#F6F1E9]/70">
+                      Time-gated automatically: orders are locked outside your Thu Open → Fri
+                      Close window (even when status is LIVE).
+                    </p>
                   </div>
                   <button
                     type="button"

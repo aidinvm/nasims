@@ -16,6 +16,7 @@ import {
   readPersistedSnapshot,
   writePersistedSnapshot,
 } from "./persistence";
+import { getEffectiveStoreState } from "./dropWindow";
 
 const initialDrop: DropConfig = {
   id: "drop-01",
@@ -594,11 +595,19 @@ export async function reserveAndCreateOrder(input: CreateOrderInput): Promise<{
 }> {
   const store = await getStoreAsync();
 
-  if (!input.bypass_live_check && store.drop.status !== "LIVE") {
-    return {
-      ok: false,
-      error: "This week’s batch is closed. Join the VIP Early-Access List for Thursday 11:45 AM!",
-    };
+  if (!input.bypass_live_check) {
+    const windowCheck = getEffectiveStoreState(store.drop);
+    if (!windowCheck.isAcceptingOrders) {
+      return {
+        ok: false,
+        error:
+          windowCheck.state === "UPCOMING"
+            ? "Ordering isn't open yet! Our 24-hour window opens Thursday at 12:00 PM MST. Join the VIP list for 11:45 AM early access."
+            : windowCheck.state === "SOLD_OUT"
+            ? "This week's batch is completely sold out. Join the VIP list for next Thursday!"
+            : "This week's 24-hour ordering window has closed. Join the VIP list for next Thursday's drop!",
+      };
+    }
   }
 
   if (!input.items.length) {

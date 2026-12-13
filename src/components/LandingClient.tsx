@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -29,6 +29,7 @@ import {
   ProteinOption,
 } from "@/lib/types";
 import { downloadDropCalendarReminder } from "@/lib/calendarIcs";
+import { getEffectiveStoreState } from "@/lib/dropWindow";
 import { CountdownPill } from "./CountdownPill";
 import { CartEntry, CheckoutDrawer } from "./CheckoutDrawer";
 
@@ -73,7 +74,20 @@ export function LandingClient({
   const [slots, setSlots] = useState<PickupSlot[]>(initialSlots);
   const [waitlistCount, setWaitlistCount] = useState<number>(initialWaitlistCount);
 
-  const isLive = drop.status === "LIVE";
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    const t = setInterval(() => setNowMs(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  const windowInfo = useMemo(
+    () => getEffectiveStoreState(drop, nowMs),
+    [drop, nowMs]
+  );
+  const isLive = windowInfo.isAcceptingOrders;
+  const isUpcoming = windowInfo.state === "UPCOMING";
+  const isSoldOut = windowInfo.state === "SOLD_OUT";
 
   const [categoryFilter, setCategoryFilter] = useState<"ALL" | MenuCategory>("ALL");
   // Selected protein choice per SKU (only for dishes with Beef / Chicken / Beef & Chicken)
@@ -142,16 +156,17 @@ export function LandingClient({
       ? Math.round(((totalMainCapacity - remainingMainBoxes) / totalMainCapacity) * 100)
       : 0;
 
-  const batchStatusLabel =
-    !isLive
-      ? "Opens Thu 12:00 PM MST"
-      : remainingMainBoxes === 0
-      ? "Batch Sold Out"
-      : claimedPct >= 75
-      ? "Almost Gone"
-      : claimedPct >= 45
-      ? "Running Low"
-      : "Limited Batch Open";
+  const batchStatusLabel = isUpcoming
+    ? "Opens Thu 12:00 PM MST"
+    : isSoldOut || remainingMainBoxes === 0
+    ? "This Week Sold Out"
+    : !isLive
+    ? "Ordering Closed • Next Thu 12 PM"
+    : claimedPct >= 75
+    ? "Almost Gone"
+    : claimedPct >= 45
+    ? "Running Low"
+    : "Drop Live Now";
 
   const maxBoxesPerOrder = drop.max_boxes_per_order || 4;
   const cartMainBoxCount = cart
@@ -348,7 +363,7 @@ export function LandingClient({
                 }
               />
 
-              {isLive && (
+              {isLive ? (
                 <div className="max-w-md rounded-2xl border border-[#F6F1E9]/15 bg-[#1F1D1B]/80 p-3.5 backdrop-blur-md">
                   <div className="flex items-center justify-between text-xs font-semibold">
                     <span className="text-[#F6F1E9]/85">
@@ -369,18 +384,43 @@ export function LandingClient({
                     noon MST or when the batch sells out.
                   </p>
                 </div>
+              ) : (
+                <div className="max-w-lg rounded-2xl border border-[#E2B660]/40 bg-[#1F1D1B]/85 p-4 backdrop-blur-md">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#E2B660]">
+                    {isSoldOut
+                      ? "This Week’s Batch Sold Out"
+                      : isUpcoming
+                      ? "Pre-Ordering Opens Thursday at 12:00 PM MST"
+                      : "This Week’s 24-Hour Window Has Closed"}
+                  </p>
+                  <p className="mt-1 text-xs leading-relaxed text-[#F6F1E9]/85">
+                    Preview the full menu below right now so you know what to grab the second the
+                    countdown hits zero. Join our VIP list for{" "}
+                    <strong className="text-white">Thursday 11:45 AM early access</strong>.
+                  </p>
+                </div>
               )}
             </div>
 
             {/* Primary CTAs */}
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <a
-                href="#menu"
-                className="inline-flex items-center gap-2 rounded-2xl bg-[#C85A32] px-7 py-4 text-base font-bold text-[#F6F1E9] shadow-xl shadow-[#C85A32]/25 transition hover:bg-[#A94724]"
-              >
-                {isLive ? "Order Saturday’s Batch" : "Preview This Week’s Menu"}
-                <ArrowDown className="h-4 w-4" />
-              </a>
+              {isLive ? (
+                <a
+                  href="#menu"
+                  className="inline-flex items-center gap-2 rounded-2xl bg-[#C85A32] px-7 py-4 text-base font-bold text-[#F6F1E9] shadow-xl shadow-[#C85A32]/25 transition hover:bg-[#A94724]"
+                >
+                  Order Saturday’s Batch
+                  <ArrowDown className="h-4 w-4" />
+                </a>
+              ) : (
+                <a
+                  href="#vip-list"
+                  className="inline-flex items-center gap-2 rounded-2xl bg-[#C85A32] px-7 py-4 text-base font-bold text-[#F6F1E9] shadow-xl shadow-[#C85A32]/25 transition hover:bg-[#A94724]"
+                >
+                  <BellRing className="h-4 w-4" />
+                  Join VIP Early-Access List
+                </a>
+              )}
               <button
                 type="button"
                 onClick={() =>
@@ -391,6 +431,14 @@ export function LandingClient({
                 <CalendarPlus className="h-4 w-4 text-[#E2B660]" />
                 Add Thu Drop to Calendar
               </button>
+              {!isLive && (
+                <a
+                  href="#menu"
+                  className="inline-flex items-center gap-1.5 px-2 py-2 text-sm font-semibold text-[#E2B660] underline underline-offset-4"
+                >
+                  Preview Menu ↓
+                </a>
+              )}
             </div>
 
             {/* 3-Item Trust Strip */}
@@ -667,7 +715,11 @@ export function LandingClient({
                         {soldOut ? (
                           <span>Sold Out for This Batch</span>
                         ) : !isLive ? (
-                          <span>Opens Thursday 12:00 PM MST</span>
+                          <span>
+                            {isUpcoming
+                              ? "Opens Thursday 12:00 PM MST"
+                              : "Ordering Closed — Next Drop Thu 12 PM"}
+                          </span>
                         ) : wasJustAdded ? (
                           <>
                             <Check className="h-4 w-4" />
