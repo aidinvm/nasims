@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { addWaitlistSubscriber, getStore } from "@/lib/store";
+import { addWaitlistSubscriber } from "@/lib/store";
 
 export async function POST(req: NextRequest) {
   try {
@@ -16,19 +16,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const subscriber = addWaitlistSubscriber({
+    const { subscriber, totalWaitlist } = await addWaitlistSubscriber({
       first_name: firstName || undefined,
       phone_e164: phone || "+14030000000",
       email: email || "vmnasims@gmail.com",
       preferred_zone: zone,
     });
 
-    const store = getStore();
     return NextResponse.json(
       {
         subscriber,
         vipNumber: subscriber.vip_number,
-        totalWaitlist: store.waitlist.filter((w) => w.status === "ACTIVE").length,
+        totalWaitlist,
         message: `You're locked in as VIP #${subscriber.vip_number}. Watch for your 15-minute early-access link Thursday at 11:45 AM MST.`,
       },
       { status: 201 }

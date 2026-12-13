@@ -36,3 +36,4 @@ Logo-graphics/
 *.pdf
 *.psd
 *.zip
+.nasims-local-db.json

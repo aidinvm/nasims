@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getStore, reserveAndCreateOrder } from "@/lib/store";
+import { getStoreAsync, reserveAndCreateOrder } from "@/lib/store";
 import { isAdminAuthenticated } from "@/lib/adminAuth";
 
 export const dynamic = "force-dynamic";
@@ -8,7 +8,7 @@ export async function GET() {
   if (!(await isAdminAuthenticated())) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const store = getStore();
+  const store = await getStoreAsync();
   return NextResponse.json({ orders: store.orders });
 }
 
@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const result = reserveAndCreateOrder({
+    const result = await reserveAndCreateOrder({
       customer_name,
       customer_phone,
       customer_email,
@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: result.error }, { status: 409 });
     }
 
-    const store = getStore();
+    const store = await getStoreAsync();
     const reheatingGuides = result.order.items
       .map((oi) => {
         const sku = store.menu.find((m) => m.sku === oi.sku);

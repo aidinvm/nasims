@@ -1,11 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getStore } from "@/lib/store";
+import { getStoreAsync, saveStoreAsync } from "@/lib/store";
 import { getSquareConfig, verifySquareWebhookSignature } from "@/lib/square";
 
-/**
- * Square Canada Webhook Handler (`payment.completed`, `payment.updated`, `refund.created`)
- * Verifies `x-square-hmacsha256-signature` when SQUARE_WEBHOOK_SIGNATURE_KEY is configured.
- */
 export async function POST(req: NextRequest) {
   const rawBody = await req.text();
   const signature = req.headers.get("x-square-hmacsha256-signature");
@@ -36,7 +32,7 @@ export async function POST(req: NextRequest) {
       paymentObj?.reference_id || payload?.data?.object?.order_created?.order_id;
 
     if (eventType === "payment.completed" || eventType === "payment.updated") {
-      const store = getStore();
+      const store = await getStoreAsync();
       const order = store.orders.find(
         (o) =>
           o.order_number === referenceId ||
@@ -44,6 +40,7 @@ export async function POST(req: NextRequest) {
       );
       if (order && paymentObj?.status === "COMPLETED") {
         order.payment_status = "PAID";
+        await saveStoreAsync(store);
       }
     }
 

@@ -8,24 +8,23 @@ import {
   Order,
   OrderItem,
   PaymentProviderId,
+  PaymentStatus,
   PickupSlot,
   WaitlistSubscriber,
 } from "./types";
+import {
+  readPersistedSnapshot,
+  writePersistedSnapshot,
+} from "./persistence";
 
-/**
- * Tight 24-Hour Weekly Batch Window:
- * Opens Thursday 12:00 PM MST -> Closes Friday 12:00 PM MST (or when 60 boxes sell out).
- * VIP Waitlist members receive early-access SMS at Thursday 11:45 AM MST.
- * Earliest Saturday pickup starts at 12:30 PM (Saturday Afternoon).
- */
 const initialDrop: DropConfig = {
   id: "drop-01",
   title: "Batch #01 — Saturday Afternoon Drop",
   drop_number: 1,
   status: "LIVE",
-  drop_opens_at: "2026-12-17T19:00:00Z", // Thu 12:00 PM MST
-  drop_closes_at: "2026-12-18T19:00:00Z", // Fri 12:00 PM MST (tight 24-hour window!)
-  service_date: "2026-12-19T19:30:00Z", // Sat Dec 19, 12:30 PM MST
+  drop_opens_at: "2026-12-17T19:00:00Z",
+  drop_closes_at: "2026-12-18T19:00:00Z",
+  service_date: "2026-12-19T19:30:00Z",
   service_date_label: "Saturday, Dec 19",
   pickup_location_label: "Permitted Calgary Kitchen • 16 Ave & Centre St N",
   weekly_box_cap: 60,
@@ -278,7 +277,6 @@ const initialMenu: MenuItem[] = [
   },
 ];
 
-// Saturday Afternoon Pickup Windows (starting 12:30 PM — never too late!)
 const initialSlots: PickupSlot[] = [
   {
     id: "slot-1230",
@@ -445,99 +443,6 @@ const initialOrders: Order[] = [
     ],
     created_at: "2026-12-17T19:08:45Z",
   },
-  {
-    id: "ord-1043",
-    order_number: "NSM-1043",
-    bag_number: "Bag #03",
-    drop_id: "drop-01",
-    customer_name: "Trevor B.",
-    customer_phone: "+14035550192",
-    customer_email: "trevor.b@example.ca",
-    fulfillment_type: "VIP_NW_PICKUP",
-    pickup_slot_id: "slot-vip-nw",
-    pickup_slot_label: "1:00 PM – 3:00 PM (NW Express)",
-    payment_status: "PAID",
-    payment_provider: "SQUARE",
-    payment_reference: "SQ-NSM-1043",
-    kitchen_status: "PREPPING",
-    subtotal: 61,
-    delivery_fee: 0,
-    gst_amount: 3.05,
-    total_paid: 64.05,
-    total_protein_grams: 168,
-    sms_opt_in: true,
-    items: [
-      {
-        menu_item_id: "item-nsm-01",
-        sku: "NSM-01",
-        name: "Nasim’s Steak Frites",
-        quantity: 1,
-        unit_price: 38,
-        protein_grams: 95,
-      },
-      {
-        menu_item_id: "item-nsm-08",
-        sku: "NSM-08",
-        name: "Extra 200g Grilled Protein Cup",
-        quantity: 1,
-        unit_price: 15,
-        protein_grams: 55,
-        protein_choice: "Beef",
-      },
-      {
-        menu_item_id: "item-nsm-07",
-        sku: "NSM-07",
-        name: "Mama’s Hearth Flatbread Twin-Pack",
-        quantity: 1,
-        unit_price: 8,
-        protein_grams: 18,
-      },
-    ],
-    created_at: "2026-12-17T19:14:22Z",
-  },
-  {
-    id: "ord-1044",
-    order_number: "NSM-1044",
-    bag_number: "Bag #04",
-    drop_id: "drop-01",
-    customer_name: "Sana R.",
-    customer_phone: "+14035550164",
-    customer_email: "sana.r@example.ca",
-    fulfillment_type: "ZONE_DELIVERY",
-    delivery_address: "2118 33 Ave SW, Marda Loop, Calgary",
-    postal_code: "T2T 1Z6",
-    delivery_zone: "SW",
-    payment_status: "PAID",
-    payment_provider: "SQUARE",
-    payment_reference: "SQ-NSM-1044",
-    kitchen_status: "QUEUED",
-    subtotal: 67,
-    delivery_fee: 7,
-    gst_amount: 3.7,
-    total_paid: 77.7,
-    total_protein_grams: 210,
-    sms_opt_in: true,
-    items: [
-      {
-        menu_item_id: "item-nsm-05",
-        sku: "NSM-05",
-        name: "Lean Philly Roast Beef Melt",
-        quantity: 1,
-        unit_price: 28,
-        protein_grams: 95,
-      },
-      {
-        menu_item_id: "item-nsm-03",
-        sku: "NSM-03",
-        name: "Hearth-Baked Square Pan Pie",
-        quantity: 1,
-        unit_price: 39,
-        protein_grams: 115,
-        protein_choice: "Beef",
-      },
-    ],
-    created_at: "2026-12-17T19:21:09Z",
-  },
 ];
 
 const initialWaitlist: WaitlistSubscriber[] = [
@@ -563,17 +468,6 @@ const initialWaitlist: WaitlistSubscriber[] = [
     created_at: "2026-12-11T21:45:00Z",
     last_notified_at: "2026-12-17T18:45:00Z",
   },
-  {
-    id: "wl-3",
-    first_name: "Farah",
-    phone_e164: "+14035550133",
-    email: "farah.n@example.ca",
-    preferred_zone: "SW",
-    vip_number: 140,
-    status: "ACTIVE",
-    created_at: "2026-12-12T04:12:00Z",
-    last_notified_at: "2026-12-17T18:45:00Z",
-  },
 ];
 
 const initialFeedback: FeedbackEntry[] = [
@@ -585,22 +479,9 @@ const initialFeedback: FeedbackEntry[] = [
     message: "5 — Steak frites stayed crisp and juicy. Saturday afternoon pickup was super easy!",
     received_at: "2026-12-13T18:04:00Z",
   },
-  {
-    id: "fb-2",
-    order_number: "NSM-1024",
-    customer_name: "Hannah M.",
-    rating: 5,
-    message: "5 — Easily fed both of us after our Saturday workout. Tiramisu macros are unreal.",
-    received_at: "2026-12-13T18:19:00Z",
-  },
 ];
 
-declare global {
-  // eslint-disable-next-line no-var
-  var __NASIMS_STORE_V2__: DropStoreSnapshot | undefined;
-}
-
-function createInitialStore(): DropStoreSnapshot {
+function createSeedSnapshot(): DropStoreSnapshot {
   return {
     drop: structuredClone(initialDrop),
     menu: structuredClone(initialMenu),
@@ -611,11 +492,22 @@ function createInitialStore(): DropStoreSnapshot {
   };
 }
 
-export function getStore(): DropStoreSnapshot {
-  if (!globalThis.__NASIMS_STORE_V2__) {
-    globalThis.__NASIMS_STORE_V2__ = createInitialStore();
+/**
+ * Loads the authoritative store snapshot from Private Vercel Blob (in production)
+ * or local JSON file (in dev). Seeds once if empty.
+ */
+export async function getStoreAsync(): Promise<DropStoreSnapshot> {
+  const existing = await readPersistedSnapshot();
+  if (existing) {
+    return existing;
   }
-  return globalThis.__NASIMS_STORE_V2__;
+  const seeded = createSeedSnapshot();
+  await writePersistedSnapshot(seeded);
+  return seeded;
+}
+
+export async function saveStoreAsync(snapshot: DropStoreSnapshot): Promise<void> {
+  await writePersistedSnapshot(snapshot);
 }
 
 export function validateCalgaryPostalCode(raw: string): {
@@ -670,6 +562,8 @@ export interface CreateOrderInput {
   customer_notes?: string;
   sms_opt_in: boolean;
   payment_provider?: PaymentProviderId;
+  payment_status?: PaymentStatus;
+  bypass_live_check?: boolean;
   items: {
     sku: string;
     quantity: number;
@@ -677,14 +571,14 @@ export interface CreateOrderInput {
   }[];
 }
 
-export function reserveAndCreateOrder(input: CreateOrderInput): {
+export async function reserveAndCreateOrder(input: CreateOrderInput): Promise<{
   ok: boolean;
   order?: Order;
   error?: string;
-} {
-  const store = getStore();
+}> {
+  const store = await getStoreAsync();
 
-  if (store.drop.status !== "LIVE") {
+  if (!input.bypass_live_check && store.drop.status !== "LIVE") {
     return {
       ok: false,
       error: "This week’s batch is closed. Join the VIP Early-Access List for Thursday 11:45 AM!",
@@ -692,7 +586,7 @@ export function reserveAndCreateOrder(input: CreateOrderInput): {
   }
 
   if (!input.items.length) {
-    return { ok: false, error: "Your box is empty." };
+    return { ok: false, error: "Order must include at least one item." };
   }
 
   const resolvedItems: OrderItem[] = [];
@@ -700,12 +594,12 @@ export function reserveAndCreateOrder(input: CreateOrderInput): {
   let totalProtein = 0;
 
   for (const req of input.items) {
-    const skuItem = store.menu.find((m) => m.sku === req.sku && m.is_active);
+    const skuItem = store.menu.find((m) => m.sku === req.sku);
     if (!skuItem) {
-      return { ok: false, error: `Item ${req.sku} is no longer available.` };
+      return { ok: false, error: `Item ${req.sku} was not found.` };
     }
     const remaining = skuItem.initial_cap - skuItem.sold_qty;
-    if (req.quantity <= 0 || req.quantity > remaining) {
+    if (!input.bypass_live_check && (req.quantity <= 0 || req.quantity > remaining)) {
       return {
         ok: false,
         error: `Only ${remaining} remaining for ${skuItem.name}.`,
@@ -730,26 +624,26 @@ export function reserveAndCreateOrder(input: CreateOrderInput): {
   let normalizedPostal: string | undefined;
 
   if (input.fulfillment_type === "ZONE_DELIVERY") {
-    if (store.drop.booked_delivery_stops >= store.drop.max_delivery_stops) {
+    if (!input.bypass_live_check && store.drop.booked_delivery_stops >= store.drop.max_delivery_stops) {
       return {
         ok: false,
         error: "All 15 Saturday delivery stops are claimed. Switch to free Saturday Kitchen Pickup!",
       };
     }
     const check = validateCalgaryPostalCode(input.postal_code ?? "");
-    if (!check.valid) {
+    if (!check.valid && !input.bypass_live_check) {
       return { ok: false, error: check.reason ?? "Invalid Calgary postal code." };
     }
-    normalizedPostal = check.normalized;
-    deliveryZone = check.zone;
+    normalizedPostal = check.normalized || input.postal_code?.toUpperCase();
+    deliveryZone = check.zone || "NW";
     deliveryFee =
       subtotal >= store.drop.free_delivery_threshold ? 0 : store.drop.flat_delivery_fee;
   } else {
     slot = store.slots.find((s) => s.id === input.pickup_slot_id);
-    if (!slot) {
+    if (!slot && !input.bypass_live_check) {
       return { ok: false, error: "Please select a Saturday afternoon pickup window." };
     }
-    if (slot.booked_count >= slot.max_capacity) {
+    if (slot && !input.bypass_live_check && slot.booked_count >= slot.max_capacity) {
       return {
         ok: false,
         error:
@@ -776,11 +670,15 @@ export function reserveAndCreateOrder(input: CreateOrderInput): {
 
   const gstAmount = Number(((subtotal + deliveryFee) * store.drop.gst_rate).toFixed(2));
   const totalPaid = Number((subtotal + deliveryFee + gstAmount).toFixed(2));
-  const nextNumber = 1041 + store.orders.length;
+  const maxNum = store.orders.reduce((max, o) => {
+    const n = parseInt(o.order_number.replace(/\D/g, ""), 10);
+    return Number.isFinite(n) ? Math.max(max, n) : max;
+  }, 1040);
+  const nextNumber = maxNum + 1;
   const bagNum = String(store.orders.length + 1).padStart(2, "0");
 
   const order: Order = {
-    id: `ord-${nextNumber}`,
+    id: `ord-${nextNumber}-${Date.now().toString(36)}`,
     order_number: `NSM-${nextNumber}`,
     bag_number: `Bag #${bagNum}`,
     drop_id: store.drop.id,
@@ -793,7 +691,7 @@ export function reserveAndCreateOrder(input: CreateOrderInput): {
     delivery_address: input.delivery_address?.trim(),
     postal_code: normalizedPostal,
     delivery_zone: deliveryZone,
-    payment_status: "PAID",
+    payment_status: input.payment_status ?? "PAID",
     payment_provider: input.payment_provider ?? store.drop.active_payment_provider,
     payment_reference: `SQ-NSM-${nextNumber}`,
     kitchen_status: "QUEUED",
@@ -813,20 +711,21 @@ export function reserveAndCreateOrder(input: CreateOrderInput): {
   const remainingMains = store.menu
     .filter((m) => m.category === "MAIN_BOX" && m.is_active)
     .reduce((acc, m) => acc + Math.max(0, m.initial_cap - m.sold_qty), 0);
-  if (remainingMains === 0) {
+  if (remainingMains === 0 && !input.bypass_live_check) {
     store.drop.status = "SOLD_OUT";
   }
 
+  await saveStoreAsync(store);
   return { ok: true, order };
 }
 
-export function addWaitlistSubscriber(input: {
+export async function addWaitlistSubscriber(input: {
   first_name?: string;
   phone_e164: string;
   email: string;
   preferred_zone?: string;
-}): WaitlistSubscriber {
-  const store = getStore();
+}): Promise<{ subscriber: WaitlistSubscriber; totalWaitlist: number }> {
+  const store = await getStoreAsync();
   const existing = store.waitlist.find(
     (w) =>
       (input.email && w.email.toLowerCase() === input.email.toLowerCase()) ||
@@ -836,36 +735,33 @@ export function addWaitlistSubscriber(input: {
     existing.status = "ACTIVE";
     if (input.first_name) existing.first_name = input.first_name.trim();
     if (input.preferred_zone) existing.preferred_zone = input.preferred_zone;
-    return existing;
+    await saveStoreAsync(store);
+    return {
+      subscriber: existing,
+      totalWaitlist: store.waitlist.filter((w) => w.status === "ACTIVE").length,
+    };
   }
-  const nextVip = 138 + store.waitlist.length;
+  const maxVip = store.waitlist.reduce((m, w) => Math.max(m, w.vip_number || 137), 137);
   const sub: WaitlistSubscriber = {
     id: `wl-${Date.now()}`,
     first_name: input.first_name?.trim() || undefined,
     phone_e164: input.phone_e164.trim(),
     email: input.email.trim(),
     preferred_zone: input.preferred_zone || "NW",
-    vip_number: nextVip,
+    vip_number: maxVip + 1,
     status: "ACTIVE",
     created_at: new Date().toISOString(),
   };
   store.waitlist.unshift(sub);
-  return sub;
+  await saveStoreAsync(store);
+  return {
+    subscriber: sub,
+    totalWaitlist: store.waitlist.filter((w) => w.status === "ACTIVE").length,
+  };
 }
 
-export function updateOrderKitchenStatus(
-  orderId: string,
-  status: KitchenStatus
-): Order | undefined {
-  const store = getStore();
-  const order = store.orders.find((o) => o.id === orderId);
-  if (!order) return undefined;
-  order.kitchen_status = status;
-  return order;
-}
-
-export function markCurbsideArrivedByPhone(phone: string): Order | undefined {
-  const store = getStore();
+export async function markCurbsideArrivedByPhone(phone: string): Promise<Order | undefined> {
+  const store = await getStoreAsync();
   const digits = phone.replace(/\D/g, "").slice(-10);
   const order = store.orders.find(
     (o) =>
@@ -875,5 +771,18 @@ export function markCurbsideArrivedByPhone(phone: string): Order | undefined {
   if (!order) return undefined;
   order.curbside_arrived = true;
   order.curbside_arrived_at = new Date().toISOString();
+  await saveStoreAsync(store);
+  return order;
+}
+
+export async function updateOrderKitchenStatus(
+  orderId: string,
+  status: KitchenStatus
+): Promise<Order | undefined> {
+  const store = await getStoreAsync();
+  const order = store.orders.find((o) => o.id === orderId);
+  if (!order) return undefined;
+  order.kitchen_status = status;
+  await saveStoreAsync(store);
   return order;
 }

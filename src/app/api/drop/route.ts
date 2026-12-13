@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { getStore } from "@/lib/store";
+import { getStoreAsync } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const store = getStore();
+  const store = await getStoreAsync();
   const visibleSlots = store.slots.filter((s) => {
     if (s.tier === "VIP_NW_EXPRESS" && (s.is_hidden || s.booked_count >= s.max_capacity)) {
       return false;

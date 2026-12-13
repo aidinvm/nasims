@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getStore } from "@/lib/store";
+import { getStoreAsync, saveStoreAsync } from "@/lib/store";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +10,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized cron trigger" }, { status: 401 });
   }
 
-  const store = getStore();
+  const store = await getStoreAsync();
   const now = Date.now();
   const opensAt = new Date(store.drop.drop_opens_at).getTime();
   const closesAt = new Date(store.drop.drop_closes_at).getTime();
@@ -23,9 +23,11 @@ export async function GET(req: NextRequest) {
     store.waitlist.forEach((w) => {
       if (w.status === "ACTIVE") w.last_notified_at = stamp;
     });
+    await saveStoreAsync(store);
   } else if (store.drop.status === "LIVE" && now >= closesAt) {
     store.drop.status = "CLOSED";
     transitioned = "LIVE -> CLOSED";
+    await saveStoreAsync(store);
   }
 
   return NextResponse.json({

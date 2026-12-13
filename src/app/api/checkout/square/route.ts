@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getStore, reserveAndCreateOrder } from "@/lib/store";
+import { getStoreAsync, reserveAndCreateOrder, saveStoreAsync } from "@/lib/store";
 import { createSquarePaymentLink, getSquareConfig } from "@/lib/square";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const result = reserveAndCreateOrder({
+    const result = await reserveAndCreateOrder({
       customer_name,
       customer_phone,
       customer_email,
@@ -45,7 +45,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: result.error }, { status: 409 });
     }
 
-    const store = getStore();
+    const store = await getStoreAsync();
     const squareCfg = getSquareConfig();
 
     if (squareCfg.isConfigured) {
@@ -65,8 +65,13 @@ export async function POST(req: NextRequest) {
       });
 
       if (linkResult.ok && linkResult.checkoutUrl) {
-        result.order.payment_status = "PENDING";
-        result.order.payment_reference = linkResult.paymentLinkId || result.order.payment_reference;
+        const persisted = store.orders.find((o) => o.id === result.order!.id);
+        if (persisted) {
+          persisted.payment_status = "PENDING";
+          persisted.payment_reference =
+            linkResult.paymentLinkId || persisted.payment_reference;
+          await saveStoreAsync(store);
+        }
         return NextResponse.json(
           {
             mode: "SQUARE_LIVE",

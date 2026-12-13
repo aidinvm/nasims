@@ -1,11 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { markCurbsideArrivedByPhone } from "@/lib/store";
 
-/**
- * Twilio Inbound SMS Webhook:
- * Parses "HERE" texts from pickup customers and highlights their bag card
- * in bright Saffron Gold on the operator dashboard.
- */
 export async function POST(req: NextRequest) {
   try {
     const contentType = req.headers.get("content-type") || "";
@@ -23,7 +18,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (bodyText.trim().toUpperCase().includes("HERE")) {
-      const order = markCurbsideArrivedByPhone(from);
+      const order = await markCurbsideArrivedByPhone(from);
       if (order) {
         return new NextResponse(
           `<?xml version="1.0" encoding="UTF-8"?><Response><Message>Got it ${order.customer_name}! Bringing ${order.bag_number} (${order.order_number}) out hot right now.</Message></Response>`,
