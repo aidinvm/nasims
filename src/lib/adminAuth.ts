@@ -5,7 +5,7 @@ export const ADMIN_COOKIE_NAME = "nasims_admin_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12 hours
 
 function getAdminCredentials() {
-  const email = (process.env.ADMIN_EMAIL || "admin@nasims.ca").trim().toLowerCase();
+  const email = (process.env.ADMIN_EMAIL || "vmnasims@gmail.com").trim().toLowerCase();
   const password = process.env.ADMIN_PASSWORD || "NasimsCalgary2026!";
   const secret =
     process.env.ADMIN_SESSION_SECRET ||

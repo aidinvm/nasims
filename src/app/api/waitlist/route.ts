@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
     const subscriber = addWaitlistSubscriber({
       first_name: firstName || undefined,
       phone_e164: phone || "+14030000000",
-      email: email || "vip@nasims.ca",
+      email: email || "vmnasims@gmail.com",
       preferred_zone: zone,
     });
 
