@@ -90,6 +90,7 @@ export interface DropConfig {
   service_date_label: string;
   pickup_location_label: string;
   weekly_box_cap: number;
+  max_boxes_per_order?: number;
   max_delivery_stops: number;
   booked_delivery_stops: number;
   max_vip_home_cars: number;

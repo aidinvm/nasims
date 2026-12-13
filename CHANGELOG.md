@@ -17,6 +17,13 @@ Every production deployment to **https://nasims.ca** is tracked with an annotate
 
 ## Releases
 
+### `v1.1.0` — 2026-12-13 (Qualitative Scarcity, Resend Email Engine, .ics Calendar, Box Cap & Demo Reset)
+- **Qualitative Scarcity Labels:** Replaced exact remaining SKU counts on `nasims.ca` with `Available`, `Running Low`, `Almost Gone`, and `Sold Out` (exact numbers remain visible privately inside `/admin`).
+- **AK Pizza / Hotplate Refinements:** Configurable **Max Main Boxes / Order** cap (default `4`), 1-tap **Add Thu Drop to Calendar (`.ics`)** reminder button, and clear >24h cancellation / >15-min late-pickup policy in FAQ & Checkout.
+- **Smart Auto-Countdown:** Counts down to `drop_closes_at` when `LIVE` (Fri 12:00 PM MST) or `drop_opens_at` when `WAITLIST` (Thu 12:00 PM MST), and auto-rolls to the next Thu/Fri 12:00 PM MST if a saved timestamp is in the past.
+- **Automated Emails (Resend):** Customer VIP Waitlist Welcome email, Order Confirmation + Receipt + Reheating Guide email, and instant owner alerts to `vmnasims@gmail.com` (activates automatically when `RESEND_API_KEY` is added to Vercel).
+- **1-Click Demo Reset:** Added **"Wipe Demo Data & Start Fresh (0 Orders)"** in `/admin → Customers & Backup` to clear sample orders/waitlist/sold counts while keeping menu & calendar intact.
+
 ### `v1.0.0` — 2026-12-13 (Initial Production Launch + Multi-Week Calendar & Cloud DB)
 - **Storefront (`https://nasims.ca`):** `Plus Jakarta Sans` + `Inter` typography, 24-hour weekly drop window (Thu 12:00 PM – Fri 12:00 PM MST), Saturday afternoon pickup starting `12:30 PM`, 1-tap menu cards with inline `Beef / Chicken / Beef & Chicken` selector, clearly defined NW Calgary VIP Express Pickup (5-car cap), 15-minute early-access VIP waitlist (Thu 11:45 AM), Square Canada checkout adapter + 5% AB GST.
 - **Security:** `/admin` hidden from public storefront and locked behind `HttpOnly` HMAC-SHA256 signed session cookie (`vmnasims@gmail.com`).

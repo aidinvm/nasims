@@ -52,6 +52,7 @@ interface PeriodStat {
 
 interface AdminSnapshot {
   storageMode: "VERCEL_BLOB_PRIVATE" | "LOCAL_FILE";
+  emailConfigured: boolean;
   active_drop_id: string;
   drops: DropConfig[];
   drop: DropConfig;
@@ -2131,6 +2132,20 @@ export function AdminDashboard() {
                   Private Vercel Blob Storage (S3-backed, 99.999999999% durability). Archiving a
                   week also writes a separate immutable file (`nasims/archives/drop-XX.json`).
                 </p>
+                <div className="rounded-xl bg-[#1F1D1B] p-3 text-xs">
+                  <p className="font-bold">
+                    Automated Emails (Waitlist + Order Receipts + Owner Alerts):{" "}
+                    <span
+                      className={
+                        data.emailConfigured ? "text-emerald-300" : "text-[#E2B660]"
+                      }
+                    >
+                      {data.emailConfigured
+                        ? "ACTIVE (Resend Connected)"
+                        : "Ready — Add RESEND_API_KEY in Vercel Env Vars"}
+                    </span>
+                  </p>
+                </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <button
                     type="button"
@@ -2156,6 +2171,34 @@ export function AdminDashboard() {
                     className="hidden"
                   />
                 </label>
+
+                <div className="border-t border-[#F6F1E9]/10 pt-4">
+                  <p className="text-xs font-bold text-[#C85A32]">
+                    Ready to Go Live? Clear Sample / Demo Data
+                  </p>
+                  <p className="mt-1 text-[11px] text-[#F6F1E9]/70">
+                    Wipes all sample orders, sample waitlist entries, and resets sold/slot counts
+                    to 0 while keeping your menu & drop calendar intact.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          "Wipe all demo orders, demo waitlist entries, and reset sold counts to 0? (Your menu and calendar stay intact!)"
+                        )
+                      ) {
+                        runAction(
+                          { action: "RESET_TO_CLEAN_PRODUCTION" },
+                          "Cleared all demo data — you are 100% clean for real customers!"
+                        );
+                      }
+                    }}
+                    className="mt-2.5 w-full rounded-xl border border-[#C85A32] bg-[#C85A32]/15 py-2.5 text-xs font-bold text-[#F6F1E9] hover:bg-[#C85A32]"
+                  >
+                    Wipe Demo Data & Start Fresh (0 Orders)
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -2285,7 +2328,23 @@ export function AdminDashboard() {
               />
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div>
+                <label className="text-xs font-semibold">Max Boxes / Order</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={editingDrop.max_boxes_per_order || 4}
+                  onChange={(e) =>
+                    setEditingDrop({
+                      ...editingDrop,
+                      max_boxes_per_order: Number(e.target.value),
+                    })
+                  }
+                  className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+                />
+              </div>
               <div>
                 <label className="text-xs font-semibold">Delivery Cap</label>
                 <input

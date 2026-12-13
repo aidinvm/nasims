@@ -7,6 +7,7 @@ import {
   saveStoreAsync,
 } from "@/lib/store";
 import { getStorageMode, writeWeeklyPeriodArchive } from "@/lib/persistence";
+import { isEmailConfigured } from "@/lib/email";
 import { isAdminAuthenticated } from "@/lib/adminAuth";
 import {
   CustomerSummary,
@@ -110,6 +111,7 @@ function computeAdminSnapshot(store: DropStoreSnapshot) {
 
   return {
     storageMode: getStorageMode(),
+    emailConfigured: isEmailConfigured(),
     active_drop_id: store.active_drop_id,
     drops: [...store.drops].sort(
       (a, b) => new Date(b.service_date).getTime() - new Date(a.service_date).getTime()
@@ -297,6 +299,9 @@ export async function POST(req: NextRequest) {
         }
         if (typeof d.weekly_box_cap === "number" && d.weekly_box_cap > 0) {
           target.weekly_box_cap = d.weekly_box_cap;
+        }
+        if (typeof d.max_boxes_per_order === "number" && d.max_boxes_per_order >= 1) {
+          target.max_boxes_per_order = d.max_boxes_per_order;
         }
         if (typeof d.max_delivery_stops === "number" && d.max_delivery_stops >= 0) {
           target.max_delivery_stops = d.max_delivery_stops;
@@ -688,6 +693,25 @@ export async function POST(req: NextRequest) {
       }
       case "DELETE_WAITLIST_ENTRY": {
         store.waitlist = store.waitlist.filter((w) => w.id !== body.id);
+        await saveStoreAsync(store);
+        break;
+      }
+
+      /* ---------------- RESET DEMO DATA (GO LIVE CLEAN) ---------------- */
+      case "RESET_TO_CLEAN_PRODUCTION": {
+        store.orders = [];
+        store.waitlist = [];
+        store.feedback = [];
+        store.menu.forEach((m) => {
+          m.sold_qty = 0;
+        });
+        store.slots.forEach((s) => {
+          s.booked_count = 0;
+          s.is_hidden = false;
+        });
+        store.drops.forEach((d) => {
+          d.booked_delivery_stops = 0;
+        });
         await saveStoreAsync(store);
         break;
       }

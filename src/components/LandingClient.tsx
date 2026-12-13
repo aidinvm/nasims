@@ -6,6 +6,7 @@ import Link from "next/link";
 import {
   ArrowDown,
   BellRing,
+  CalendarPlus,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -27,6 +28,7 @@ import {
   PickupSlot,
   ProteinOption,
 } from "@/lib/types";
+import { downloadDropCalendarReminder } from "@/lib/calendarIcs";
 import { CountdownPill } from "./CountdownPill";
 import { CartEntry, CheckoutDrawer } from "./CheckoutDrawer";
 
@@ -49,6 +51,10 @@ const FAQS = [
   {
     q: "What is NW Calgary VIP Express Pickup?",
     a: "It’s a fast, no-line NW Calgary driveway/porch handoff for NW regulars between 1:00 PM and 3:00 PM Saturday. Pull up, text HERE, and we bring your insulated bag out in 20 seconds. Strictly capped at 5 cars per drop to keep our neighbourhood quiet & City of Calgary compliant; exact NW address is texted 2 hours before pickup.",
+  },
+  {
+    q: "What is your cancellation & late-pickup policy?",
+    a: "Orders cancelled more than 24 hours before Saturday pickup are refundable (minus non-refundable card processing fees). Within 24 hours, orders are non-refundable because ingredients are already sourced and prepped. Running more than 15 minutes late on Saturday? Just text us and we'll hold your insulated bag safely.",
   },
   {
     q: "Are you AHS permitted and food-safety certified?",
@@ -85,6 +91,7 @@ export function LandingClient({
 
   const [openHeatingSku, setOpenHeatingSku] = useState<string | null>(null);
   const [justAddedSku, setJustAddedSku] = useState<string | null>(null);
+  const [capNotice, setCapNotice] = useState<string | null>(null);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
   const [cart, setCart] = useState<CartEntry[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -135,6 +142,22 @@ export function LandingClient({
       ? Math.round(((totalMainCapacity - remainingMainBoxes) / totalMainCapacity) * 100)
       : 0;
 
+  const batchStatusLabel =
+    !isLive
+      ? "Opens Thu 12:00 PM MST"
+      : remainingMainBoxes === 0
+      ? "Batch Sold Out"
+      : claimedPct >= 75
+      ? "Almost Gone"
+      : claimedPct >= 45
+      ? "Running Low"
+      : "Limited Batch Open";
+
+  const maxBoxesPerOrder = drop.max_boxes_per_order || 4;
+  const cartMainBoxCount = cart
+    .filter((c) => c.item.category === "MAIN_BOX")
+    .reduce((sum, c) => sum + c.quantity, 0);
+
   const filteredMenu = useMemo(() => {
     if (categoryFilter === "ALL") return menu;
     return menu.filter((m) => m.category === categoryFilter);
@@ -148,6 +171,14 @@ export function LandingClient({
   );
 
   function handleQuickAdd(item: MenuItem) {
+    if (item.category === "MAIN_BOX" && cartMainBoxCount >= maxBoxesPerOrder) {
+      setCapNotice(
+        `Limit ${maxBoxesPerOrder} main boxes per order so more Calgary households can grab this week's batch.`
+      );
+      setTimeout(() => setCapNotice(null), 4000);
+      return;
+    }
+
     const chosenProtein = item.protein_choices
       ? proteinChoiceBySku[item.sku] || item.protein_choices[0]
       : undefined;
@@ -246,11 +277,9 @@ export function LandingClient({
           </nav>
 
           <div className="flex items-center gap-2.5">
-            <span className="hidden items-center gap-1.5 rounded-full border border-[#E2B660]/30 bg-[#1F1D1B]/60 px-3 py-1.5 text-xs font-semibold tabular-nums text-[#E2B660] lg:inline-flex">
+            <span className="hidden items-center gap-1.5 rounded-full border border-[#E2B660]/30 bg-[#1F1D1B]/60 px-3 py-1.5 text-xs font-semibold text-[#E2B660] lg:inline-flex">
               <span className="h-2 w-2 animate-pulse rounded-full bg-[#C85A32]" />
-              {isLive
-                ? `${remainingMainBoxes} of ${totalMainCapacity} Boxes Left`
-                : "Opens Thu 12:00 PM"}
+              {batchStatusLabel}
             </span>
 
             <button
@@ -307,14 +336,15 @@ export function LandingClient({
               <strong className="font-semibold text-white">12:30 PM</strong>.
             </p>
 
-            {/* Tight 24-Hr Countdown + Live Batch Scarcity Meter */}
+            {/* Tight 24-Hr Countdown + Qualitative Batch Scarcity Meter */}
             <div className="space-y-3">
               <CountdownPill
                 targetIso={isLive ? drop.drop_closes_at : drop.drop_opens_at}
+                fallbackDay={isLive ? "FRI" : "THU"}
                 labelPrefix={
                   isLive
-                    ? "24-HR WINDOW CLOSES FRI 12:00 PM"
-                    : "NEXT 24-HR DROP OPENS THU 12:00 PM"
+                    ? "24-HR WINDOW CLOSES FRI 12:00 PM MST"
+                    : "NEXT DROP OPENS THU 12:00 PM MST"
                 }
               />
 
@@ -322,21 +352,21 @@ export function LandingClient({
                 <div className="max-w-md rounded-2xl border border-[#F6F1E9]/15 bg-[#1F1D1B]/80 p-3.5 backdrop-blur-md">
                   <div className="flex items-center justify-between text-xs font-semibold">
                     <span className="text-[#F6F1E9]/85">
-                      {claimedPct}% of this week’s batch claimed
+                      This Week’s Small-Batch Status
                     </span>
-                    <span className="font-bold text-[#E2B660] tabular-nums">
-                      Only {remainingMainBoxes} boxes left
+                    <span className="font-bold text-[#E2B660]">
+                      {batchStatusLabel}
                     </span>
                   </div>
                   <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[#3D4A3A]">
                     <div
                       className="h-full rounded-full bg-gradient-to-r from-[#C9963B] to-[#C85A32]"
-                      style={{ width: `${claimedPct}%` }}
+                      style={{ width: `${Math.max(18, claimedPct)}%` }}
                     />
                   </div>
                   <p className="mt-2 text-[11px] text-[#F6F1E9]/70">
-                    When all {totalMainCapacity} boxes are claimed — or Friday at noon hits —
-                    ordering locks until next Thursday.
+                    Limit {maxBoxesPerOrder} main boxes per order • Ordering locks Friday at
+                    noon MST or when the batch sells out.
                   </p>
                 </div>
               )}
@@ -351,13 +381,16 @@ export function LandingClient({
                 {isLive ? "Order Saturday’s Batch" : "Preview This Week’s Menu"}
                 <ArrowDown className="h-4 w-4" />
               </a>
-              <a
-                href="#vip-list"
+              <button
+                type="button"
+                onClick={() =>
+                  downloadDropCalendarReminder(drop.drop_opens_at, drop.title)
+                }
                 className="inline-flex items-center gap-2 rounded-2xl border border-[#F6F1E9]/25 bg-[#1F1D1B]/70 px-5 py-4 text-sm font-semibold text-[#F6F1E9] backdrop-blur-sm transition hover:border-[#E2B660] hover:text-[#E2B660]"
               >
-                <BellRing className="h-4 w-4 text-[#E2B660]" />
-                Get Thu 11:45 AM VIP Access
-              </a>
+                <CalendarPlus className="h-4 w-4 text-[#E2B660]" />
+                Add Thu Drop to Calendar
+              </button>
             </div>
 
             {/* 3-Item Trust Strip */}
@@ -477,11 +510,24 @@ export function LandingClient({
             </div>
           </div>
 
+          {capNotice && (
+            <div className="mt-6 rounded-2xl border border-[#E2B660] bg-[#1F1D1B] px-4 py-3 text-xs font-bold text-[#E2B660]">
+              {capNotice}
+            </div>
+          )}
+
           <div className="mt-10 grid gap-6 md:grid-cols-2">
             {filteredMenu.map((item) => {
               const remaining = Math.max(0, item.initial_cap - item.sold_qty);
               const soldOut = remaining === 0;
-              const isLowStock = !soldOut && remaining <= 4;
+              const pctLeft = item.initial_cap > 0 ? remaining / item.initial_cap : 0;
+              const scarcityLabel = soldOut
+                ? "Sold Out"
+                : remaining <= 3 || pctLeft <= 0.25
+                ? "Almost Gone"
+                : pctLeft <= 0.55
+                ? "Running Low"
+                : "Available";
               const selectedProtein = item.protein_choices
                 ? proteinChoiceBySku[item.sku] || item.protein_choices[0]
                 : undefined;
@@ -513,22 +559,20 @@ export function LandingClient({
                       </span>
                     </div>
 
-                    {/* Live Scarcity Badge */}
+                    {/* Qualitative Scarcity Badge (No exact SKU counts revealed!) */}
                     <div className="absolute right-3.5 top-3.5">
                       <span
-                        className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold tabular-nums shadow-sm ${
+                        className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold shadow-sm ${
                           soldOut
                             ? "bg-[#1F1D1B]/90 text-[#F6F1E9]/75"
-                            : isLowStock
+                            : scarcityLabel === "Almost Gone"
                             ? "bg-[#C85A32] text-white"
+                            : scarcityLabel === "Running Low"
+                            ? "bg-[#C9963B] text-[#1F1D1B]"
                             : "bg-[#1F1D1B]/80 text-[#F6F1E9]"
                         }`}
                       >
-                        {soldOut
-                          ? "Sold Out"
-                          : isLowStock
-                          ? `Only ${remaining} left`
-                          : `${remaining} left`}
+                        {scarcityLabel}
                       </span>
                     </div>
                   </div>
@@ -835,13 +879,25 @@ export function LandingClient({
                       You’re on the Thursday 11:45 AM List!
                     </h3>
                     <p className="mt-2 text-sm text-[#F6F1E9]/80">{wlResult.message}</p>
-                    <button
-                      type="button"
-                      onClick={() => setWlResult(null)}
-                      className="mt-4 text-xs font-semibold text-[#E2B660] underline underline-offset-4"
-                    >
-                      Add another family member
-                    </button>
+                    <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          downloadDropCalendarReminder(drop.drop_opens_at, drop.title)
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#E2B660] px-4 py-2 text-xs font-bold text-[#1F1D1B] hover:bg-[#C9963B]"
+                      >
+                        <CalendarPlus className="h-3.5 w-3.5" />
+                        Add Thu 11:45 AM Alarm to Calendar
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setWlResult(null)}
+                        className="text-xs font-semibold text-[#E2B660] underline underline-offset-4"
+                      >
+                        Add another family member
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <form onSubmit={handleWaitlistSubmit} className="space-y-3">

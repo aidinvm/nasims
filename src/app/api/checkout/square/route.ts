@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getStoreAsync, reserveAndCreateOrder, saveStoreAsync } from "@/lib/store";
 import { createSquarePaymentLink, getSquareConfig } from "@/lib/square";
+import { sendOrderConfirmationEmails } from "@/lib/email";
 
 export const dynamic = "force-dynamic";
 
@@ -90,13 +91,21 @@ export async function POST(req: NextRequest) {
           ? { sku: sku.sku, name: sku.name, instructions: sku.reheating_instructions }
           : null;
       })
-      .filter(Boolean);
+      .filter((g): g is { sku: string; name: string; instructions: string } => Boolean(g));
+
+    const emailSent = await sendOrderConfirmationEmails({
+      order: result.order,
+      serviceDateLabel: store.drop.service_date_label,
+      pickupLocationLabel: store.drop.pickup_location_label,
+      reheatingGuides,
+    });
 
     return NextResponse.json(
       {
         mode: "SQUARE_PREVIEW",
         order: result.order,
         reheatingGuides,
+        emailSent,
         pickupLocationLabel: store.drop.pickup_location_label,
         serviceDateLabel: store.drop.service_date_label,
       },

@@ -2,10 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { Clock } from "lucide-react";
+import { getNextFridayNoonMst, getNextThursdayNoonMst } from "@/lib/calendarIcs";
 
 interface CountdownProps {
   targetIso: string;
   labelPrefix: string;
+  fallbackDay?: "THU" | "FRI";
 }
 
 function getRemaining(targetMs: number) {
@@ -17,7 +19,11 @@ function getRemaining(targetMs: number) {
   return { days, hours, mins, secs };
 }
 
-export function CountdownPill({ targetIso, labelPrefix }: CountdownProps) {
+export function CountdownPill({
+  targetIso,
+  labelPrefix,
+  fallbackDay = "THU",
+}: CountdownProps) {
   const [time, setTime] = useState<{
     days: number;
     hours: number;
@@ -26,12 +32,21 @@ export function CountdownPill({ targetIso, labelPrefix }: CountdownProps) {
   } | null>(null);
 
   useEffect(() => {
-    const targetMs = new Date(targetIso).getTime();
-    const update = () => setTime(getRemaining(targetMs));
+    const parsed = new Date(targetIso).getTime();
+    // If configured timestamp is in the past, automatically target next Thu or Fri 12:00 PM MST
+    const resolvedTargetMs =
+      Number.isNaN(parsed) || parsed <= Date.now()
+        ? (fallbackDay === "FRI"
+            ? getNextFridayNoonMst()
+            : getNextThursdayNoonMst()
+          ).getTime()
+        : parsed;
+
+    const update = () => setTime(getRemaining(resolvedTargetMs));
     update();
     const timer = setInterval(update, 1000);
     return () => clearInterval(timer);
-  }, [targetIso]);
+  }, [targetIso, fallbackDay]);
 
   const pad = (n: number) => String(n).padStart(2, "0");
 

@@ -28,6 +28,7 @@ const initialDrop: DropConfig = {
   service_date_label: "Saturday, Dec 19",
   pickup_location_label: "Permitted Calgary Kitchen • 16 Ave & Centre St N",
   weekly_box_cap: 60,
+  max_boxes_per_order: 4,
   max_delivery_stops: 15,
   booked_delivery_stops: 9,
   max_vip_home_cars: 5,
@@ -607,17 +608,21 @@ export async function reserveAndCreateOrder(input: CreateOrderInput): Promise<{
   const resolvedItems: OrderItem[] = [];
   let subtotal = 0;
   let totalProtein = 0;
+  let mainBoxCount = 0;
 
   for (const req of input.items) {
     const skuItem = store.menu.find((m) => m.sku === req.sku);
     if (!skuItem) {
       return { ok: false, error: `Item ${req.sku} was not found.` };
     }
+    if (skuItem.category === "MAIN_BOX") {
+      mainBoxCount += req.quantity;
+    }
     const remaining = skuItem.initial_cap - skuItem.sold_qty;
     if (!input.bypass_live_check && (req.quantity <= 0 || req.quantity > remaining)) {
       return {
         ok: false,
-        error: `Only ${remaining} remaining for ${skuItem.name}.`,
+        error: `${skuItem.name} does not have enough remaining availability in this batch.`,
       };
     }
     subtotal += skuItem.base_price * req.quantity;
@@ -631,6 +636,14 @@ export async function reserveAndCreateOrder(input: CreateOrderInput): Promise<{
       protein_grams: skuItem.protein_grams,
       protein_choice: req.protein_choice,
     });
+  }
+
+  const maxPerOrder = store.drop.max_boxes_per_order || 4;
+  if (!input.bypass_live_check && mainBoxCount > maxPerOrder) {
+    return {
+      ok: false,
+      error: `Limit ${maxPerOrder} main boxes per order so more Calgary households can grab this week's batch.`,
+    };
   }
 
   let slot: PickupSlot | undefined;

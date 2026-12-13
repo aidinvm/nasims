@@ -717,6 +717,10 @@ export function CheckoutDrawer({
                   <ShieldCheck className="h-3.5 w-3.5 text-[#2B3529]" />
                   Secured by Square Canada • Instant receipt & slot lock
                 </p>
+                <p className="text-center text-[11px] leading-relaxed text-[#6A645E]">
+                  Refundable &gt;24h before Saturday pickup (minus card fee); non-refundable within
+                  24h. Running &gt;15 min late? Just text us!
+                </p>
               </div>
             </form>
           )}
