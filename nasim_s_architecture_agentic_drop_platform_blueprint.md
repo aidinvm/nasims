@@ -271,3 +271,31 @@ Use the following technical stack and agentic automation rules when generating t
   - `/api/webhooks/stripe` — Verifies signature, marks order `PAID`, generates PDF receipt (`@react-pdf/renderer`), sends email (Resend) + SMS (Twilio).
   - `/api/cron/drop-scheduler` — Runs every 5 minutes to transition drop states (`WAITLIST → LIVE` on Thursday 12:00 PM; `LIVE → CLOSED` on Friday 8:00 PM) and dispatch waitlist notifications.
   - `/api/webhooks/twilio-inbound` — Parses `"HERE"` texts from curbside customers and highlights their bag card in bright Saffron Gold on `/admin/logistics`.
+
+
+---
+
+## 6. Production v2 Refinements & Multi-Week Archive ERD (Live on `nasims.ca`)
+
+This section records the production refinements implemented on **https://nasims.ca** based on operational review:
+
+- **Typography & UX:** Upgraded to **`Plus Jakarta Sans`** (display) + **`Inter`** (`tabular-nums`) for maximum mobile legibility; removed cluttered food-customization modals in favor of **1-tap Add to Box** cards with inline **`Beef` / `Chicken` / `Beef & Chicken`** pills where applicable.
+- **Urgency & Tight 24-Hour Drop Window:** Ordering opens **Thursday 12:00 PM MST** (11:45 AM for VIP Early-Access waitlist members) and locks **Friday 12:00 PM MST** (or when the 60-box batch sells out).
+- **Saturday Afternoon Handoff & Clean Positioning:** Earliest pickup starts **Saturday 12:30 PM** (`12:30–4:15 PM` afternoon windows); all copy uses **Permitted Food Service** / **Saturday Kitchen Pickup** (no "commissary" or "48-hour sourdough" terms), and **NW Calgary VIP Express Pickup** is explicitly defined (20-second NW driveway handoff, max 5 cars/drop, exact NW address texted 2 hours prior).
+- **Payments & Inquiries:** **Square Canada** (`2.8% + $0.30 CAD`, Apple Pay & Google Pay, 5% AB GST); all inquiries, automations, and operator auth unified under **`vmnasims@gmail.com`**.
+- **Security & Hidden `/admin`:** All `/admin` links removed from public storefront; `/admin`, `/api/admin`, and `GET /api/orders` locked behind server-verified `HttpOnly` HMAC-SHA256 signed session cookies.
+- **Permanent Multi-Week Cloud Persistence (Private Vercel Blob + Immutable Weekly Archives):**
+  - Live multi-week state (`active_drop_id`, `drops[]`, `menu[]`, `slots[]`, `orders[]`, `waitlist[]`) is durably stored in **Private Vercel Blob (`nasims-data`, S3-backed)** at `nasims/state.json`.
+  - Every `Order` and `PickupSlot` is scoped by `drop_id` so switching or scheduling future weeks **never overwrites past weekly orders**.
+  - Archiving a completed week stamps `archived_at` and writes an **immutable weekly accounting snapshot** to `nasims/archives/<drop_id>.json`.
+
+```mermaid
+erDiagram
+    STORAGE_SNAPSHOT ||--|{ DROPS : "tracks_all_weeks"
+    DROPS ||--o{ PICKUP_SLOTS : "scopes_saturday_windows"
+    DROPS ||--o{ ORDERS : "scopes_weekly_orders"
+    DROPS ||--o| WEEKLY_ARCHIVE_BLOB : "writes_immutable_json"
+    MENU_ITEMS ||--o{ ORDER_ITEMS : "ordered_as"
+    ORDERS ||--|{ ORDER_ITEMS : "contains"
+    ORDERS }o--|| CUSTOMER_CRM_VIEW : "aggregates_ltv"
+```

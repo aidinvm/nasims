@@ -482,8 +482,23 @@ const initialFeedback: FeedbackEntry[] = [
 ];
 
 function createSeedSnapshot(): DropStoreSnapshot {
+  const drop1 = structuredClone(initialDrop);
+  const drop2: DropConfig = {
+    ...structuredClone(initialDrop),
+    id: "drop-02",
+    title: "Batch #02 — Holiday Weekend Drop",
+    drop_number: 2,
+    status: "WAITLIST",
+    drop_opens_at: "2026-12-24T19:00:00Z", // Thu Dec 24 12:00 PM MST
+    drop_closes_at: "2026-12-25T19:00:00Z", // Fri Dec 25 12:00 PM MST
+    service_date: "2026-12-26T19:30:00Z", // Sat Dec 26 12:30 PM MST
+    service_date_label: "Saturday, Dec 26",
+    booked_delivery_stops: 0,
+  };
   return {
-    drop: structuredClone(initialDrop),
+    active_drop_id: drop1.id,
+    drops: [drop1, drop2],
+    drop: drop1,
     menu: structuredClone(initialMenu),
     slots: structuredClone(initialSlots),
     orders: structuredClone(initialOrders),
@@ -639,7 +654,9 @@ export async function reserveAndCreateOrder(input: CreateOrderInput): Promise<{
     deliveryFee =
       subtotal >= store.drop.free_delivery_threshold ? 0 : store.drop.flat_delivery_fee;
   } else {
-    slot = store.slots.find((s) => s.id === input.pickup_slot_id);
+    slot = store.slots.find(
+      (s) => s.id === input.pickup_slot_id && s.drop_id === store.active_drop_id
+    ) || store.slots.find((s) => s.id === input.pickup_slot_id);
     if (!slot && !input.bypass_live_check) {
       return { ok: false, error: "Please select a Saturday afternoon pickup window." };
     }

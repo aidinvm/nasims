@@ -5,7 +5,9 @@ export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const store = await getStoreAsync();
-  const visibleSlots = store.slots.filter((s) => {
+  const activeSlots = store.slots.filter((s) => s.drop_id === store.active_drop_id);
+  const pool = activeSlots.length > 0 ? activeSlots : store.slots;
+  const visibleSlots = pool.filter((s) => {
     if (s.tier === "VIP_NW_EXPRESS" && (s.is_hidden || s.booked_count >= s.max_capacity)) {
       return false;
     }

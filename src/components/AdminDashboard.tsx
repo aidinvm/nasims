@@ -4,13 +4,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
+  Archive,
   ArrowLeft,
-  Bell,
+  Calendar,
   CheckCircle2,
   ChefHat,
   Database,
   Download,
   Edit3,
+  LayoutDashboard,
   LogOut,
   Navigation,
   Package,
@@ -19,14 +21,15 @@ import {
   RefreshCw,
   Save,
   Search,
-  Settings,
   ShoppingBag,
   Trash2,
   Upload,
+  Users,
   UtensilsCrossed,
   X,
 } from "lucide-react";
 import {
+  CustomerSummary,
   DropConfig,
   DropStatus,
   FeedbackEntry,
@@ -39,8 +42,18 @@ import {
   PickupSlot,
 } from "@/lib/types";
 
+interface PeriodStat {
+  orderCount: number;
+  paidCount: number;
+  revenue: number;
+  aov: number;
+  proteinKg: number;
+}
+
 interface AdminSnapshot {
   storageMode: "VERCEL_BLOB_PRIVATE" | "LOCAL_FILE";
+  active_drop_id: string;
+  drops: DropConfig[];
   drop: DropConfig;
   menu: MenuItem[];
   slots: PickupSlot[];
@@ -57,6 +70,8 @@ interface AdminSnapshot {
     last_notified_at?: string;
   }[];
   feedback: FeedbackEntry[];
+  customers: CustomerSummary[];
+  periodStats: Record<string, PeriodStat>;
   telemetry: {
     grossRevenue: number;
     aov: number;
@@ -66,11 +81,9 @@ interface AdminSnapshot {
     totalProteinKg: number;
     remainingMainBoxes: number;
   };
-  prepTotals: Record<string, number>;
-  packagingCounts: Record<string, number>;
 }
 
-type AdminTab = "orders" | "menu" | "drop" | "kitchen" | "waitlist";
+type AdminTab = "overview" | "calendar" | "orders" | "menu" | "kitchen" | "customers";
 
 const KITCHEN_STATUSES: KitchenStatus[] = [
   "QUEUED",
@@ -94,19 +107,73 @@ const IMAGE_PRESETS = [
   { label: "Protein Cup", url: "/images/nsm-08-protein-cup.jpg" },
 ];
 
+/** Converts ISO UTC string -> YYYY-MM-DDTHH:mm for <input type="datetime-local"> */
+function toDatetimeLocal(iso: string): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const offsetMs = d.getTimezoneOffset() * 60000;
+  return new Date(d.getTime() - offsetMs).toISOString().slice(0, 16);
+}
+
+function fromDatetimeLocal(val: string): string {
+  if (!val) return new Date().toISOString();
+  const d = new Date(val);
+  return Number.isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString();
+}
+
+function formatReadableDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString("en-CA", {
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function nextSaturdayLabel(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "Saturday";
+  return d.toLocaleDateString("en-CA", {
+    weekday: "long",
+    month: "short",
+    day: "numeric",
+  });
+}
+
 export function AdminDashboard() {
   const [data, setData] = useState<AdminSnapshot | null>(null);
-  const [tab, setTab] = useState<AdminTab>("orders");
+  const [tab, setTab] = useState<AdminTab>("overview");
+  const [selectedPeriodId, setSelectedPeriodId] = useState<string>("ACTIVE");
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<{ type: "ok" | "err"; msg: string } | null>(null);
+
+  // Calendar / Drop form state
+  const [showNewDropForm, setShowNewDropForm] = useState(false);
+  const [editingDrop, setEditingDrop] = useState<DropConfig | null>(null);
+  const [newDropTitle, setNewDropTitle] = useState("");
+  const [newDropOpens, setNewDropOpens] = useState("");
+  const [newDropCloses, setNewDropCloses] = useState("");
+  const [newDropService, setNewDropService] = useState("");
+  const [newDropBoxCap, setNewDropBoxCap] = useState(60);
+  const [newDropDelCap, setNewDropDelCap] = useState(15);
+  const [newDropStatus, setNewDropStatus] = useState<DropStatus>("WAITLIST");
+  const [newDropMakeActive, setNewDropMakeActive] = useState(false);
+
+  // Pickup Slot add form
+  const [newSlotLabel, setNewSlotLabel] = useState("");
+  const [newSlotTier, setNewSlotTier] = useState<"KITCHEN_PICKUP" | "VIP_NW_EXPRESS">(
+    "KITCHEN_PICKUP"
+  );
+  const [newSlotCap, setNewSlotCap] = useState(10);
 
   // Orders filters & forms
   const [orderSearch, setOrderSearch] = useState("");
   const [orderStatusFilter, setOrderStatusFilter] = useState<"ALL" | PaymentStatus>("ALL");
   const [showAddOrder, setShowAddOrder] = useState(false);
   const [editingOrder, setEditingOrder] = useState<Order | null>(null);
-
-  // Manual Order Form state
   const [newOrdName, setNewOrdName] = useState("");
   const [newOrdPhone, setNewOrdPhone] = useState("");
   const [newOrdEmail, setNewOrdEmail] = useState("");
@@ -120,7 +187,7 @@ export function AdminDashboard() {
   const [newOrdQty, setNewOrdQty] = useState(1);
   const [newOrdProtein, setNewOrdProtein] = useState("");
 
-  // Menu Form state (Add or Edit)
+  // Menu form
   const [menuFormOpen, setMenuFormOpen] = useState(false);
   const [editingMenuId, setEditingMenuId] = useState<string | null>(null);
   const [mSku, setMSku] = useState("");
@@ -142,14 +209,6 @@ export function AdminDashboard() {
   const [mActive, setMActive] = useState(true);
   const [mProteinChoices, setMProteinChoices] = useState(false);
 
-  // Drop config form state
-  const [dropForm, setDropForm] = useState<DropConfig | null>(null);
-  const [newSlotLabel, setNewSlotLabel] = useState("");
-  const [newSlotTier, setNewSlotTier] = useState<"KITCHEN_PICKUP" | "VIP_NW_EXPRESS">(
-    "KITCHEN_PICKUP"
-  );
-  const [newSlotCap, setNewSlotCap] = useState(10);
-
   // Waitlist add form
   const [newWlName, setNewWlName] = useState("");
   const [newWlPhone, setNewWlPhone] = useState("");
@@ -170,9 +229,9 @@ export function AdminDashboard() {
     if (res.ok) {
       const snap = (await res.json()) as AdminSnapshot;
       setData(snap);
-      setDropForm(snap.drop);
-      if (!newOrdSlotId && snap.slots[0]) {
-        setNewOrdSlotId(snap.slots[0].id);
+      if (!newOrdSlotId) {
+        const s = snap.slots.find((sl) => sl.drop_id === snap.active_drop_id) || snap.slots[0];
+        if (s) setNewOrdSlotId(s.id);
       }
     }
   }, [newOrdSlotId]);
@@ -199,7 +258,6 @@ export function AdminDashboard() {
         return false;
       }
       setData(json);
-      setDropForm(json.drop);
       showToast(successMsg, "ok");
       return true;
     } catch {
@@ -213,6 +271,158 @@ export function AdminDashboard() {
   async function handleLogout() {
     await fetch("/api/admin/logout", { method: "POST" });
     window.location.reload();
+  }
+
+  const resolvedPeriodId = useMemo(() => {
+    if (!data) return "";
+    if (selectedPeriodId === "ACTIVE") return data.active_drop_id;
+    return selectedPeriodId; // either a specific drop.id or "ALL"
+  }, [data, selectedPeriodId]);
+
+  const currentDropObj = useMemo(() => {
+    if (!data) return null;
+    if (resolvedPeriodId === "ALL") return data.drop;
+    return data.drops.find((d) => d.id === resolvedPeriodId) || data.drop;
+  }, [data, resolvedPeriodId]);
+
+  const scopedOrders = useMemo(() => {
+    if (!data) return [];
+    if (resolvedPeriodId === "ALL") return data.orders;
+    return data.orders.filter((o) => o.drop_id === resolvedPeriodId);
+  }, [data, resolvedPeriodId]);
+
+  const scopedSlots = useMemo(() => {
+    if (!data || !currentDropObj) return [];
+    return data.slots.filter((s) => s.drop_id === currentDropObj.id);
+  }, [data, currentDropObj]);
+
+  const scopedTelemetry = useMemo(() => {
+    const paid = scopedOrders.filter((o) => o.payment_status === "PAID");
+    const rev = Number(paid.reduce((s, o) => s + o.total_paid, 0).toFixed(2));
+    return {
+      revenue: rev,
+      paidCount: paid.length,
+      totalCount: scopedOrders.length,
+      aov: paid.length > 0 ? Number((rev / paid.length).toFixed(2)) : 0,
+      proteinKg: Number(
+        (paid.reduce((s, o) => s + o.total_protein_grams, 0) / 1000).toFixed(2)
+      ),
+    };
+  }, [scopedOrders]);
+
+  // Scoped Kitchen Prep & Packaging for whichever period is selected!
+  const { scopedPrepTotals, scopedPackagingCounts } = useMemo(() => {
+    const prep: Record<string, number> = {};
+    const pack: Record<string, number> = {};
+    if (!data) return { scopedPrepTotals: prep, scopedPackagingCounts: pack };
+    for (const order of scopedOrders.filter((o) => o.payment_status === "PAID")) {
+      for (const item of order.items) {
+        const sku = data.menu.find((m) => m.sku === item.sku);
+        if (!sku) continue;
+        pack[sku.vessel_label] = (pack[sku.vessel_label] || 0) + item.quantity;
+        for (const [ing, wt] of Object.entries(sku.prep_weights_grams)) {
+          const key = item.protein_choice ? `${ing} [${item.protein_choice}]` : ing;
+          prep[key] = (prep[key] || 0) + wt * item.quantity;
+        }
+      }
+    }
+    return { scopedPrepTotals: prep, scopedPackagingCounts: pack };
+  }, [data, scopedOrders]);
+
+  const filteredOrders = useMemo(() => {
+    const q = orderSearch.trim().toLowerCase();
+    return scopedOrders.filter((o) => {
+      if (orderStatusFilter !== "ALL" && o.payment_status !== orderStatusFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        o.order_number.toLowerCase().includes(q) ||
+        o.customer_name.toLowerCase().includes(q) ||
+        o.customer_phone.toLowerCase().includes(q) ||
+        o.customer_email.toLowerCase().includes(q)
+      );
+    });
+  }, [scopedOrders, orderSearch, orderStatusFilter]);
+
+  const deliveryOrders = useMemo(() => {
+    const zoneOrder: Record<string, number> = { NW: 1, NE: 2, CENTRAL: 3, SW: 4, SE: 5 };
+    return scopedOrders
+      .filter((o) => o.fulfillment_type === "ZONE_DELIVERY" && o.payment_status === "PAID")
+      .sort(
+        (a, b) =>
+          (zoneOrder[a.delivery_zone || "CENTRAL"] || 9) -
+          (zoneOrder[b.delivery_zone || "CENTRAL"] || 9)
+      );
+  }, [scopedOrders]);
+
+  const curbsideOrders = useMemo(
+    () =>
+      scopedOrders.filter(
+        (o) => o.fulfillment_type !== "ZONE_DELIVERY" && o.payment_status === "PAID"
+      ),
+    [scopedOrders]
+  );
+
+  const googleMapsRouteUrl = useMemo(() => {
+    if (!deliveryOrders.length) return "#";
+    const origin = encodeURIComponent("16 Ave NW & Centre St N, Calgary, AB");
+    const stops = deliveryOrders
+      .map((o) => encodeURIComponent(`${o.delivery_address}, Calgary, AB`))
+      .join("/");
+    return `https://www.google.com/maps/dir/${origin}/${stops}`;
+  }, [deliveryOrders]);
+
+  function openNewDropModal() {
+    if (!data) return;
+    const latest = data.drops[0] || data.drop;
+    const baseOpen = new Date(latest.drop_opens_at).getTime() + 7 * 86400000;
+    const baseClose = new Date(latest.drop_closes_at).getTime() + 7 * 86400000;
+    const baseService = new Date(latest.service_date).getTime() + 7 * 86400000;
+    const nextNum = data.drops.reduce((m, d) => Math.max(m, d.drop_number || 0), 0) + 1;
+
+    setNewDropTitle(`Batch #${String(nextNum).padStart(2, "0")} — Saturday Afternoon Drop`);
+    setNewDropOpens(toDatetimeLocal(new Date(baseOpen).toISOString()));
+    setNewDropCloses(toDatetimeLocal(new Date(baseClose).toISOString()));
+    setNewDropService(toDatetimeLocal(new Date(baseService).toISOString()));
+    setNewDropBoxCap(60);
+    setNewDropDelCap(15);
+    setNewDropStatus("WAITLIST");
+    setNewDropMakeActive(false);
+    setShowNewDropForm(true);
+  }
+
+  async function handleCreateDropSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const serviceIso = fromDatetimeLocal(newDropService);
+    const ok = await runAction(
+      {
+        action: "CREATE_DROP_PERIOD",
+        drop: {
+          title: newDropTitle,
+          status: newDropStatus,
+          drop_opens_at: fromDatetimeLocal(newDropOpens),
+          drop_closes_at: fromDatetimeLocal(newDropCloses),
+          service_date: serviceIso,
+          service_date_label: nextSaturdayLabel(serviceIso),
+          weekly_box_cap: Number(newDropBoxCap),
+          max_delivery_stops: Number(newDropDelCap),
+          make_active: newDropMakeActive,
+        },
+      },
+      `Scheduled "${newDropTitle}" on your calendar!`
+    );
+    if (ok) setShowNewDropForm(false);
+  }
+
+  async function handleEditDropSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingDrop) return;
+    const ok = await runAction(
+      { action: "UPDATE_DROP_PERIOD", drop: editingDrop },
+      `Updated calendar & settings for ${editingDrop.title}`
+    );
+    if (ok) setEditingDrop(null);
   }
 
   function openNewMenuForm() {
@@ -264,32 +474,30 @@ export function AdminDashboard() {
 
   async function handleMenuFormSubmit(e: React.FormEvent) {
     e.preventDefault();
-    const itemPayload = {
-      id: editingMenuId || undefined,
-      sku: mSku,
-      name: mName,
-      tagline: mTagline,
-      category: mCategory,
-      base_price: Number(mPrice),
-      initial_cap: Number(mCap),
-      sold_qty: Number(mSold),
-      protein_grams: Number(mProtein),
-      carbs_grams: Number(mCarbs),
-      fat_grams: Number(mFat),
-      calories: Number(mCalories),
-      servings_per_box: Number(mServings),
-      vessel_label: mVessel,
-      image_url: mImage,
-      description: mDesc,
-      reheating_instructions: mReheat,
-      is_active: mActive,
-      enable_protein_choices: mProteinChoices,
-    };
-
     const ok = await runAction(
       {
         action: editingMenuId ? "UPDATE_MENU_ITEM" : "CREATE_MENU_ITEM",
-        item: itemPayload,
+        item: {
+          id: editingMenuId || undefined,
+          sku: mSku,
+          name: mName,
+          tagline: mTagline,
+          category: mCategory,
+          base_price: Number(mPrice),
+          initial_cap: Number(mCap),
+          sold_qty: Number(mSold),
+          protein_grams: Number(mProtein),
+          carbs_grams: Number(mCarbs),
+          fat_grams: Number(mFat),
+          calories: Number(mCalories),
+          servings_per_box: Number(mServings),
+          vessel_label: mVessel,
+          image_url: mImage,
+          description: mDesc,
+          reheating_instructions: mReheat,
+          is_active: mActive,
+          enable_protein_choices: mProteinChoices,
+        },
       },
       editingMenuId ? `Saved changes to ${mName}` : `Added "${mName}" to menu`
     );
@@ -306,12 +514,9 @@ export function AdminDashboard() {
           customer_phone: newOrdPhone,
           customer_email: newOrdEmail || "vmnasims@gmail.com",
           fulfillment_type: newOrdFulfillment,
-          pickup_slot_id:
-            newOrdFulfillment !== "ZONE_DELIVERY" ? newOrdSlotId : undefined,
-          delivery_address:
-            newOrdFulfillment === "ZONE_DELIVERY" ? newOrdAddress : undefined,
-          postal_code:
-            newOrdFulfillment === "ZONE_DELIVERY" ? newOrdPostal : undefined,
+          pickup_slot_id: newOrdFulfillment !== "ZONE_DELIVERY" ? newOrdSlotId : undefined,
+          delivery_address: newOrdFulfillment === "ZONE_DELIVERY" ? newOrdAddress : undefined,
+          postal_code: newOrdFulfillment === "ZONE_DELIVERY" ? newOrdPostal : undefined,
           payment_status: newOrdPayStatus,
           customer_notes: newOrdNotes,
           items: [
@@ -348,8 +553,8 @@ export function AdminDashboard() {
   }
 
   function exportOrdersCsv() {
-    if (!data) return;
     const header = [
+      "Drop Period",
       "Order #",
       "Bag",
       "Customer",
@@ -366,7 +571,8 @@ export function AdminDashboard() {
       "Kitchen",
       "Notes",
     ];
-    const rows = data.orders.map((o) => [
+    const rows = scopedOrders.map((o) => [
+      o.drop_id,
       o.order_number,
       o.bag_number,
       o.customer_name,
@@ -394,7 +600,7 @@ export function AdminDashboard() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `nasims-orders-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `nasims-orders-${resolvedPeriodId}-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -402,6 +608,8 @@ export function AdminDashboard() {
   function exportJsonBackup() {
     if (!data) return;
     const snapshot = {
+      active_drop_id: data.active_drop_id,
+      drops: data.drops,
       drop: data.drop,
       menu: data.menu,
       slots: data.slots,
@@ -415,7 +623,7 @@ export function AdminDashboard() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `nasims-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `nasims-full-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -424,8 +632,7 @@ export function AdminDashboard() {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const text = await file.text();
-      const parsed = JSON.parse(text);
+      const parsed = JSON.parse(await file.text());
       if (!window.confirm("Restore this backup? Current live data will be replaced.")) return;
       await runAction({ action: "IMPORT_BACKUP", snapshot: parsed }, "Backup restored cleanly!");
     } catch {
@@ -435,57 +642,12 @@ export function AdminDashboard() {
     }
   }
 
-  const filteredOrders = useMemo(() => {
-    if (!data) return [];
-    const q = orderSearch.trim().toLowerCase();
-    return data.orders.filter((o) => {
-      if (orderStatusFilter !== "ALL" && o.payment_status !== orderStatusFilter) {
-        return false;
-      }
-      if (!q) return true;
-      return (
-        o.order_number.toLowerCase().includes(q) ||
-        o.customer_name.toLowerCase().includes(q) ||
-        o.customer_phone.toLowerCase().includes(q) ||
-        o.customer_email.toLowerCase().includes(q)
-      );
-    });
-  }, [data, orderSearch, orderStatusFilter]);
-
-  const deliveryOrders = useMemo(() => {
-    if (!data) return [];
-    const zoneOrder: Record<string, number> = { NW: 1, NE: 2, CENTRAL: 3, SW: 4, SE: 5 };
-    return data.orders
-      .filter((o) => o.fulfillment_type === "ZONE_DELIVERY" && o.payment_status === "PAID")
-      .sort(
-        (a, b) =>
-          (zoneOrder[a.delivery_zone || "CENTRAL"] || 9) -
-          (zoneOrder[b.delivery_zone || "CENTRAL"] || 9)
-      );
-  }, [data]);
-
-  const curbsideOrders = useMemo(() => {
-    if (!data) return [];
-    return data.orders.filter(
-      (o) => o.fulfillment_type !== "ZONE_DELIVERY" && o.payment_status === "PAID"
-    );
-  }, [data]);
-
-  const googleMapsRouteUrl = useMemo(() => {
-    if (!deliveryOrders.length) return "#";
-    const origin = encodeURIComponent("16 Ave NW & Centre St N, Calgary, AB");
-    const stops = deliveryOrders
-      .map((o) => encodeURIComponent(`${o.delivery_address}, Calgary, AB`))
-      .join("/");
-    return `https://www.google.com/maps/dir/${origin}/${stops}`;
-  }, [deliveryOrders]);
-
-  if (!data || !dropForm) {
+  if (!data || !currentDropObj) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#1F1D1B] text-[#F6F1E9]">
         <div className="flex items-center gap-3 text-sm font-semibold text-[#E2B660]">
           <RefreshCw className="h-4 w-4 animate-spin" />
-          Loading Nasim’s Operations Dashboard...
+          Loading Nasim’s Operations Command Center...
         </div>
       </div>
     );
@@ -493,10 +655,10 @@ export function AdminDashboard() {
 
   return (
     <div className="min-h-screen bg-[#1F1D1B] text-[#F6F1E9]">
-      {/* TOP BAR */}
+      {/* TOP BAR + GLOBAL PERIOD SWITCHER */}
       <header className="sticky top-0 z-30 border-b border-[#F6F1E9]/10 bg-[#2B3529]/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <Link
               href="/"
               className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B]/50 text-[#F6F1E9] hover:border-[#E2B660]"
@@ -507,31 +669,47 @@ export function AdminDashboard() {
             <Image
               src="/images/nasims-wordmark.png"
               alt="Nasim’s"
-              width={96}
-              height={30}
+              width={90}
+              height={28}
               className="h-6 w-auto"
             />
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-bold text-emerald-300">
               <Database className="h-3 w-3" />
-              {data.storageMode === "VERCEL_BLOB_PRIVATE"
-                ? "Private Cloud DB Connected"
-                : "Local File DB"}
+              {data.storageMode === "VERCEL_BLOB_PRIVATE" ? "Cloud DB Saved" : "Local File DB"}
             </span>
+
+            {/* PERIOD SELECTOR */}
+            <select
+              aria-label="Filter by Weekly Drop Period"
+              value={selectedPeriodId}
+              onChange={(e) => setSelectedPeriodId(e.target.value)}
+              className="rounded-xl border border-[#E2B660]/40 bg-[#1F1D1B] px-3 py-1.5 text-xs font-bold text-[#E2B660] outline-none"
+            >
+              <option value="ACTIVE">
+                Active Week: {data.drop.service_date_label} ({data.drop.status})
+              </option>
+              <option value="ALL">All Weeks Combined ({data.drops.length} periods)</option>
+              {data.drops.map((d) => (
+                <option key={d.id} value={d.id}>
+                  Batch #{String(d.drop_number).padStart(2, "0")} — {d.service_date_label} ({d.status})
+                </option>
+              ))}
+            </select>
           </div>
 
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={exportOrdersCsv}
-              className="hidden items-center gap-1.5 rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B]/50 px-3 py-2 text-xs font-semibold text-[#F6F1E9] hover:border-[#E2B660] sm:inline-flex"
+              className="hidden items-center gap-1.5 rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B]/50 px-3 py-2 text-xs font-semibold hover:border-[#E2B660] sm:inline-flex"
             >
               <Download className="h-3.5 w-3.5 text-[#E2B660]" />
-              Orders CSV
+              Week CSV
             </button>
             <button
               type="button"
               onClick={loadSnapshot}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B]/50 text-[#F6F1E9] hover:border-[#E2B660]"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B]/50 hover:border-[#E2B660]"
               title="Refresh"
             >
               <RefreshCw className={`h-4 w-4 ${busy ? "animate-spin" : ""}`} />
@@ -539,7 +717,7 @@ export function AdminDashboard() {
             <button
               type="button"
               onClick={handleLogout}
-              className="flex h-9 items-center gap-1.5 rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B]/50 px-3 text-xs font-semibold text-[#F6F1E9] hover:border-[#C85A32] hover:text-[#C85A32]"
+              className="flex h-9 items-center gap-1.5 rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B]/50 px-3 text-xs font-semibold hover:border-[#C85A32] hover:text-[#C85A32]"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Sign Out</span>
@@ -547,15 +725,16 @@ export function AdminDashboard() {
           </div>
         </div>
 
-        {/* 5 CLEAN TABS */}
+        {/* 6 BIRD'S-EYE TABS */}
         <div className="no-scrollbar mx-auto flex max-w-7xl gap-1.5 overflow-x-auto px-4 pb-3 sm:px-6">
           {(
             [
-              { id: "orders", label: `Orders (${data.orders.length})`, icon: ShoppingBag },
+              { id: "overview", label: "Overview", icon: LayoutDashboard },
+              { id: "calendar", label: `Calendar & Drops (${data.drops.length})`, icon: Calendar },
+              { id: "orders", label: `Orders (${scopedOrders.length})`, icon: ShoppingBag },
               { id: "menu", label: `Menu (${data.menu.length})`, icon: UtensilsCrossed },
-              { id: "drop", label: "Drop & Slots", icon: Settings },
               { id: "kitchen", label: "Kitchen & Routes", icon: ChefHat },
-              { id: "waitlist", label: `Waitlist & Backup (${data.waitlist.length})`, icon: Bell },
+              { id: "customers", label: `Customers & Backup (${data.customers.length})`, icon: Users },
             ] as const
           ).map((t) => {
             const Icon = t.icon;
@@ -579,13 +758,12 @@ export function AdminDashboard() {
         </div>
       </header>
 
-      {/* TOAST */}
       {toast && (
         <div
           className={`fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-2xl border px-4 py-3 text-xs font-bold shadow-2xl ${
             toast.type === "err"
-              ? "border-[#C85A32] bg-[#3B1D15] text-[#F6F1E9]"
-              : "border-[#E2B660] bg-[#2B3529] text-[#F6F1E9]"
+              ? "border-[#C85A32] bg-[#3B1D15]"
+              : "border-[#E2B660] bg-[#2B3529]"
           }`}
         >
           <CheckCircle2 className="h-4 w-4 text-[#E2B660]" />
@@ -594,42 +772,562 @@ export function AdminDashboard() {
       )}
 
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
-        {/* LIVE KPI STRIP */}
+        {/* PERIOD-SCOPED KPI STRIP */}
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-2xl border border-[#F6F1E9]/10 bg-[#2B3529] p-4">
-            <p className="text-xs font-semibold text-[#F6F1E9]/65">Paid Revenue (CAD)</p>
+            <p className="text-xs font-semibold text-[#F6F1E9]/65">
+              {resolvedPeriodId === "ALL" ? "All-Time Paid Revenue" : `${currentDropObj.service_date_label} Revenue`}
+            </p>
             <p className="mt-1 text-2xl font-extrabold tabular-nums text-[#E2B660]">
-              ${data.telemetry.grossRevenue.toFixed(2)}
+              ${scopedTelemetry.revenue.toFixed(2)}
             </p>
             <p className="text-xs text-[#F6F1E9]/70">
-              {data.telemetry.paidOrderCount} paid / {data.telemetry.totalOrderCount} total orders
+              {scopedTelemetry.paidCount} paid orders (All-Time: ${data.telemetry.grossRevenue.toFixed(2)})
             </p>
           </div>
           <div className="rounded-2xl border border-[#F6F1E9]/10 bg-[#2B3529] p-4">
             <p className="text-xs font-semibold text-[#F6F1E9]/65">Average Order Value</p>
             <p className="mt-1 text-2xl font-extrabold tabular-nums">
-              ${data.telemetry.aov.toFixed(2)}
+              ${scopedTelemetry.aov.toFixed(2)}
             </p>
             <p className="text-xs text-[#E2B660]">Target: ${data.telemetry.aovTarget}+ CAD</p>
           </div>
           <div className="rounded-2xl border border-[#F6F1E9]/10 bg-[#2B3529] p-4">
-            <p className="text-xs font-semibold text-[#F6F1E9]/65">Remaining Main Boxes</p>
+            <p className="text-xs font-semibold text-[#F6F1E9]/65">Active Batch Remaining</p>
             <p className="mt-1 text-2xl font-extrabold tabular-nums">
-              {data.telemetry.remainingMainBoxes}
+              {data.telemetry.remainingMainBoxes} Boxes
             </p>
-            <p className="text-xs text-[#F6F1E9]/70">Batch status: {data.drop.status}</p>
+            <p className="text-xs text-[#F6F1E9]/70">Storefront: {data.drop.status}</p>
           </div>
           <div className="rounded-2xl border border-[#F6F1E9]/10 bg-[#2B3529] p-4">
-            <p className="text-xs font-semibold text-[#F6F1E9]/65">Total Protein Ordered</p>
+            <p className="text-xs font-semibold text-[#F6F1E9]/65">Protein Engineered</p>
             <p className="mt-1 text-2xl font-extrabold tabular-nums text-[#C85A32]">
-              {data.telemetry.totalProteinKg} kg
+              {scopedTelemetry.proteinKg} kg
             </p>
-            <p className="text-xs text-[#F6F1E9]/70">{data.waitlist.length} VIP waitlist members</p>
+            <p className="text-xs text-[#F6F1E9]/70">
+              {data.customers.length} unique customers • {data.waitlist.length} VIPs
+            </p>
           </div>
         </div>
 
         {/* =========================================================
-            TAB 1: ORDERS MANAGER (FULL FORM CRUD)
+            TAB 1: BIRD'S-EYE OVERVIEW
+           ========================================================= */}
+        {tab === "overview" && (
+          <div className="space-y-6">
+            <div className="grid gap-6 lg:grid-cols-2">
+              {/* Active Storefront Quick Control */}
+              <div className="rounded-2xl border border-[#F6F1E9]/10 bg-[#2B3529] p-5 space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-[#E2B660]">
+                      Currently Live on nasims.ca
+                    </p>
+                    <h2 className="mt-0.5 text-xl font-extrabold">{data.drop.title}</h2>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTab("calendar")}
+                    className="rounded-xl border border-[#E2B660]/40 px-3 py-1.5 text-xs font-bold text-[#E2B660] hover:bg-[#E2B660]/10"
+                  >
+                    Edit Calendar →
+                  </button>
+                </div>
+
+                <div className="grid gap-2 rounded-xl bg-[#1F1D1B] p-3.5 text-xs sm:grid-cols-3">
+                  <div>
+                    <p className="text-[#F6F1E9]/55">Order Window Opens</p>
+                    <p className="mt-0.5 font-bold">{formatReadableDate(data.drop.drop_opens_at)}</p>
+                  </div>
+                  <div>
+                    <p className="text-[#F6F1E9]/55">Order Window Closes</p>
+                    <p className="mt-0.5 font-bold">{formatReadableDate(data.drop.drop_closes_at)}</p>
+                  </div>
+                  <div>
+                    <p className="text-[#F6F1E9]/55">Saturday Service</p>
+                    <p className="mt-0.5 font-bold text-[#E2B660]">{data.drop.service_date_label}</p>
+                  </div>
+                </div>
+
+                <div>
+                  <p className="mb-2 text-xs font-semibold text-[#F6F1E9]/75">
+                    Quick Storefront Status Switch:
+                  </p>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {(["LIVE", "WAITLIST", "SOLD_OUT", "CLOSED"] as DropStatus[]).map((st) => (
+                      <button
+                        key={st}
+                        type="button"
+                        onClick={() =>
+                          runAction(
+                            { action: "SET_DROP_STATUS", dropId: data.active_drop_id, status: st },
+                            `Storefront status set to ${st}`
+                          )
+                        }
+                        className={`rounded-xl py-2.5 text-xs font-bold transition ${
+                          data.drop.status === st
+                            ? "bg-[#E2B660] text-[#1F1D1B]"
+                            : "border border-[#F6F1E9]/15 bg-[#1F1D1B] hover:border-[#E2B660]"
+                        }`}
+                      >
+                        {st}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Weekly Period Archive Ledger */}
+              <div className="rounded-2xl border border-[#F6F1E9]/10 bg-[#2B3529] p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-lg font-extrabold">Weekly Periods & Saved History</h2>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTab("calendar");
+                      openNewDropModal();
+                    }}
+                    className="inline-flex items-center gap-1 rounded-xl bg-[#C85A32] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#A94724]"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Schedule Week
+                  </button>
+                </div>
+                <div className="space-y-2">
+                  {data.drops.map((d) => {
+                    const st = data.periodStats[d.id] || {
+                      orderCount: 0,
+                      revenue: 0,
+                      aov: 0,
+                    };
+                    const isActive = d.id === data.active_drop_id;
+                    return (
+                      <div
+                        key={d.id}
+                        className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border p-3 text-xs ${
+                          isActive
+                            ? "border-[#E2B660] bg-[#1F1D1B]"
+                            : "border-[#F6F1E9]/10 bg-[#1F1D1B]/60"
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold">{d.service_date_label}</span>
+                            {isActive && (
+                              <span className="rounded bg-[#E2B660] px-1.5 py-0.5 text-[10px] font-extrabold text-[#1F1D1B]">
+                                ACTIVE ON SITE
+                              </span>
+                            )}
+                            <span className="rounded bg-[#2B3529] px-1.5 py-0.5 text-[10px] font-bold">
+                              {d.status}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-[#F6F1E9]/65">{d.title}</p>
+                        </div>
+                        <div className="text-right tabular-nums">
+                          <p className="font-bold text-[#E2B660]">${st.revenue.toFixed(2)} CAD</p>
+                          <p className="text-[#F6F1E9]/65">{st.orderCount} orders</p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* =========================================================
+            TAB 2: CALENDAR & WEEKLY DROPS SCHEDULER
+           ========================================================= */}
+        {tab === "calendar" && (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-extrabold">Weekly Drop Calendar & Scheduler</h2>
+                <p className="text-xs text-[#F6F1E9]/70">
+                  Schedule upcoming weeks, edit Thursday–Friday order windows, switch the live
+                  week on nasims.ca, or archive completed weeks permanently.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={openNewDropModal}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#C85A32] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#A94724]"
+              >
+                <Plus className="h-4 w-4" />
+                Schedule New Week
+              </button>
+            </div>
+
+            {/* SCHEDULE NEW WEEK FORM */}
+            {showNewDropForm && (
+              <form
+                onSubmit={handleCreateDropSubmit}
+                className="space-y-4 rounded-2xl border border-[#E2B660]/40 bg-[#2B3529] p-5"
+              >
+                <div className="flex items-center justify-between">
+                  <h3 className="text-base font-bold text-[#E2B660]">
+                    Schedule a New Weekly Drop Period
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setShowNewDropForm(false)}
+                    className="text-[#F6F1E9]/60 hover:text-white"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="text-xs font-semibold">Batch Title *</label>
+                    <input
+                      type="text"
+                      required
+                      value={newDropTitle}
+                      onChange={(e) => setNewDropTitle(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none focus:border-[#E2B660]"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold">Initial Status</label>
+                    <select
+                      value={newDropStatus}
+                      onChange={(e) => setNewDropStatus(e.target.value as DropStatus)}
+                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+                    >
+                      <option value="WAITLIST">WAITLIST (Countdown)</option>
+                      <option value="LIVE">LIVE (Open Now)</option>
+                      <option value="DRAFT">DRAFT (Hidden)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div>
+                    <label className="text-xs font-semibold">Order Window Opens (Thu) *</label>
+                    <input
+                      type="datetime-local"
+                      required
+                      value={newDropOpens}
+                      onChange={(e) => setNewDropOpens(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none focus:border-[#E2B660]"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold">Order Window Closes (Fri) *</label>
+                    <input
+                      type="datetime-local"
+                      required
+                      value={newDropCloses}
+                      onChange={(e) => setNewDropCloses(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none focus:border-[#E2B660]"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold">Saturday Service Start *</label>
+                    <input
+                      type="datetime-local"
+                      required
+                      value={newDropService}
+                      onChange={(e) => setNewDropService(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none focus:border-[#E2B660]"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div>
+                    <label className="text-xs font-semibold">Weekly Box Cap</label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={newDropBoxCap}
+                      onChange={(e) => setNewDropBoxCap(Number(e.target.value))}
+                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold">Max Delivery Stops</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={newDropDelCap}
+                      onChange={(e) => setNewDropDelCap(Number(e.target.value))}
+                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+                    />
+                  </div>
+                  <div className="flex items-end">
+                    <label className="flex items-center gap-2 rounded-xl bg-[#1F1D1B] px-3 py-2.5 text-xs font-semibold w-full">
+                      <input
+                        type="checkbox"
+                        checked={newDropMakeActive}
+                        onChange={(e) => setNewDropMakeActive(e.target.checked)}
+                        className="h-4 w-4 accent-[#E2B660]"
+                      />
+                      Set as Active Week immediately
+                    </label>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#E2B660] px-5 py-2.5 text-xs font-bold text-[#1F1D1B] hover:bg-[#C9963B]"
+                >
+                  <Save className="h-4 w-4" />
+                  Save Weekly Drop to Calendar
+                </button>
+              </form>
+            )}
+
+            {/* ALL SCHEDULED WEEKS LIST */}
+            <div className="grid gap-4 md:grid-cols-2">
+              {data.drops.map((d) => {
+                const st = data.periodStats[d.id] || {
+                  orderCount: 0,
+                  paidCount: 0,
+                  revenue: 0,
+                  proteinKg: 0,
+                };
+                const isActive = d.id === data.active_drop_id;
+                return (
+                  <div
+                    key={d.id}
+                    className={`rounded-2xl border p-5 space-y-3 ${
+                      isActive
+                        ? "border-[#E2B660] bg-[#2B3529]"
+                        : "border-[#F6F1E9]/10 bg-[#2B3529]/70"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-extrabold text-[#E2B660]">
+                            Batch #{String(d.drop_number).padStart(2, "0")}
+                          </span>
+                          <span className="rounded bg-[#1F1D1B] px-2 py-0.5 text-[11px] font-bold">
+                            {d.status}
+                          </span>
+                          {isActive && (
+                            <span className="rounded bg-[#E2B660] px-2 py-0.5 text-[10px] font-extrabold text-[#1F1D1B]">
+                              LIVE ON STOREFRONT
+                            </span>
+                          )}
+                          {d.archived_at && (
+                            <span className="rounded bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                              ARCHIVED
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="mt-1 text-lg font-extrabold">{d.title}</h3>
+                        <p className="text-xs font-semibold text-[#E2B660]">
+                          Service: {d.service_date_label}
+                        </p>
+                      </div>
+                      <div className="text-right text-xs tabular-nums">
+                        <p className="font-extrabold text-[#E2B660]">${st.revenue.toFixed(2)}</p>
+                        <p className="text-[#F6F1E9]/70">{st.orderCount} orders</p>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#1F1D1B] p-3 text-xs">
+                      <div>
+                        <p className="text-[#F6F1E9]/55">Opens</p>
+                        <p className="font-semibold">{formatReadableDate(d.drop_opens_at)}</p>
+                      </div>
+                      <div>
+                        <p className="text-[#F6F1E9]/55">Closes</p>
+                        <p className="font-semibold">{formatReadableDate(d.drop_closes_at)}</p>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setEditingDrop(structuredClone(d))}
+                        className="inline-flex items-center gap-1 rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-1.5 text-xs font-semibold hover:border-[#E2B660]"
+                      >
+                        <Calendar className="h-3.5 w-3.5 text-[#E2B660]" />
+                        Edit Dates & Settings
+                      </button>
+
+                      {!isActive && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            runAction(
+                              { action: "SET_ACTIVE_DROP", dropId: d.id },
+                              `Switched live storefront to ${d.title}`
+                            )
+                          }
+                          className="rounded-xl bg-[#E2B660] px-3 py-1.5 text-xs font-bold text-[#1F1D1B] hover:bg-[#C9963B]"
+                        >
+                          Make Active Week
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              `Archive "${d.title}"? This marks it COMPLETED and saves an immutable weekly archive file in Private Cloud Storage.`
+                            )
+                          ) {
+                            runAction(
+                              { action: "ARCHIVE_DROP_PERIOD", dropId: d.id },
+                              `Archived ${d.title} permanently to cloud storage!`
+                            );
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 rounded-xl border border-emerald-400/40 bg-[#1F1D1B] px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20"
+                      >
+                        <Archive className="h-3.5 w-3.5" />
+                        Archive Week
+                      </button>
+
+                      {st.orderCount === 0 && data.drops.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (window.confirm(`Delete empty drop "${d.title}"?`)) {
+                              runAction(
+                                { action: "DELETE_DROP_PERIOD", dropId: d.id },
+                                `Deleted ${d.title}`
+                              );
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 rounded-xl border border-[#C85A32]/40 bg-[#1F1D1B] px-2.5 py-1.5 text-xs font-semibold text-[#C85A32] hover:bg-[#C85A32] hover:text-white"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* SATURDAY AFTERNOON PICKUP SLOTS FOR SELECTED DROP */}
+            <div className="space-y-4 rounded-2xl border border-[#F6F1E9]/10 bg-[#2B3529] p-5">
+              <h3 className="text-lg font-extrabold">
+                Pickup Slots for {currentDropObj.service_date_label}
+              </h3>
+              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                {scopedSlots.map((s) => (
+                  <div
+                    key={s.id}
+                    className="flex items-center justify-between gap-2 rounded-xl bg-[#1F1D1B] px-3.5 py-2.5 text-xs"
+                  >
+                    <div>
+                      <p className="font-bold">
+                        {s.label}
+                        {s.tier === "VIP_NW_EXPRESS" && (
+                          <span className="ml-1.5 rounded bg-[#E2B660]/20 px-1.5 py-0.5 text-[10px] text-[#E2B660]">
+                            VIP NW
+                          </span>
+                        )}
+                      </p>
+                      <p className="text-[#F6F1E9]/65 tabular-nums">
+                        Booked {s.booked_count} / {s.max_capacity}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          runAction(
+                            {
+                              action: "UPDATE_SLOT",
+                              slot: { id: s.id, max_capacity: s.max_capacity + 2 },
+                            },
+                            `Increased ${s.label} cap`
+                          )
+                        }
+                        className="rounded-lg border border-[#F6F1E9]/15 px-2 py-1 font-bold hover:border-[#E2B660]"
+                      >
+                        +2
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (window.confirm(`Delete slot "${s.label}"?`)) {
+                            runAction(
+                              { action: "DELETE_SLOT", slotId: s.id },
+                              `Deleted slot ${s.label}`
+                            );
+                          }
+                        }}
+                        className="rounded-lg border border-[#C85A32]/40 p-1.5 text-[#C85A32] hover:bg-[#C85A32] hover:text-white"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!newSlotLabel.trim()) return;
+                  runAction(
+                    {
+                      action: "CREATE_SLOT",
+                      slot: {
+                        drop_id: currentDropObj.id,
+                        label: newSlotLabel,
+                        tier: newSlotTier,
+                        max_capacity: Number(newSlotCap),
+                      },
+                    },
+                    `Added slot ${newSlotLabel}`
+                  ).then((ok) => {
+                    if (ok) setNewSlotLabel("");
+                  });
+                }}
+                className="flex flex-wrap items-center gap-2 border-t border-[#F6F1E9]/10 pt-4"
+              >
+                <input
+                  type="text"
+                  required
+                  placeholder="New slot e.g. 4:15 PM – 5:00 PM"
+                  value={newSlotLabel}
+                  onChange={(e) => setNewSlotLabel(e.target.value)}
+                  className="min-w-[200px] flex-1 rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-xs outline-none"
+                />
+                <input
+                  type="number"
+                  min={1}
+                  max={50}
+                  value={newSlotCap}
+                  onChange={(e) => setNewSlotCap(Number(e.target.value))}
+                  className="w-20 rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-xs outline-none"
+                />
+                <select
+                  value={newSlotTier}
+                  onChange={(e) =>
+                    setNewSlotTier(e.target.value as "KITCHEN_PICKUP" | "VIP_NW_EXPRESS")
+                  }
+                  className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-xs outline-none"
+                >
+                  <option value="KITCHEN_PICKUP">Kitchen Pickup</option>
+                  <option value="VIP_NW_EXPRESS">VIP NW Express</option>
+                </select>
+                <button
+                  type="submit"
+                  className="rounded-xl bg-[#C85A32] px-4 py-2 text-xs font-bold text-white hover:bg-[#A94724]"
+                >
+                  + Add Slot
+                </button>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* =========================================================
+            TAB 3: ORDERS MANAGER (SCOPED TO SELECTED WEEK)
            ========================================================= */}
         {tab === "orders" && (
           <div className="space-y-4">
@@ -650,7 +1348,7 @@ export function AdminDashboard() {
                   onChange={(e) =>
                     setOrderStatusFilter(e.target.value as "ALL" | PaymentStatus)
                   }
-                  className="rounded-xl border border-[#F6F1E9]/15 bg-[#2B3529] px-3 py-2.5 text-xs font-bold text-[#F6F1E9] outline-none focus:border-[#E2B660]"
+                  className="rounded-xl border border-[#F6F1E9]/15 bg-[#2B3529] px-3 py-2.5 text-xs font-bold outline-none"
                 >
                   <option value="ALL">All Payments</option>
                   {PAYMENT_STATUSES.map((s) => (
@@ -660,233 +1358,155 @@ export function AdminDashboard() {
                   ))}
                 </select>
               </div>
-
               <button
                 type="button"
                 onClick={() => setShowAddOrder((v) => !v)}
-                className="inline-flex items-center gap-2 rounded-xl bg-[#C85A32] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#A94724]"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#C85A32] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#A94724]"
               >
                 <Plus className="h-4 w-4" />
                 {showAddOrder ? "Close Form" : "Add Manual Order"}
               </button>
             </div>
 
-            {/* ADD MANUAL ORDER FORM */}
             {showAddOrder && (
               <form
                 onSubmit={handleManualOrderSubmit}
-                className="rounded-2xl border border-[#E2B660]/40 bg-[#2B3529] p-5 space-y-4"
+                className="space-y-4 rounded-2xl border border-[#E2B660]/40 bg-[#2B3529] p-5"
               >
-                <div className="flex items-center justify-between">
-                  <h3 className="text-base font-bold text-[#E2B660]">
-                    Create Manual Order (Phone / Walk-In / VIP)
-                  </h3>
-                  <button
-                    type="button"
-                    onClick={() => setShowAddOrder(false)}
-                    className="text-[#F6F1E9]/60 hover:text-white"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-
+                <h3 className="text-base font-bold text-[#E2B660]">
+                  Add Manual Order (Phone / Walk-In / VIP)
+                </h3>
                 <div className="grid gap-3 sm:grid-cols-3">
-                  <div>
-                    <label className="text-xs font-semibold text-[#F6F1E9]/80">
-                      Customer Name *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={newOrdName}
-                      onChange={(e) => setNewOrdName(e.target.value)}
-                      placeholder="Alex Smith"
-                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none focus:border-[#E2B660]"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-semibold text-[#F6F1E9]/80">
-                      Phone *
-                    </label>
-                    <input
-                      type="tel"
-                      required
-                      value={newOrdPhone}
-                      onChange={(e) => setNewOrdPhone(e.target.value)}
-                      placeholder="+14035550199"
-                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none focus:border-[#E2B660]"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-semibold text-[#F6F1E9]/80">
-                      Email
-                    </label>
-                    <input
-                      type="email"
-                      value={newOrdEmail}
-                      onChange={(e) => setNewOrdEmail(e.target.value)}
-                      placeholder="customer@email.ca"
-                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none focus:border-[#E2B660]"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-4">
-                  <div className="sm:col-span-2">
-                    <label className="text-xs font-semibold text-[#F6F1E9]/80">Dish *</label>
-                    <select
-                      value={newOrdSku}
-                      onChange={(e) => setNewOrdSku(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none focus:border-[#E2B660]"
-                    >
-                      {data.menu.map((m) => (
-                        <option key={m.id} value={m.sku}>
-                          {m.sku} — {m.name} (${m.base_price})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="text-xs font-semibold text-[#F6F1E9]/80">Qty</label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={20}
-                      value={newOrdQty}
-                      onChange={(e) => setNewOrdQty(Number(e.target.value))}
-                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none focus:border-[#E2B660]"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-semibold text-[#F6F1E9]/80">
-                      Protein Choice (optional)
-                    </label>
-                    <select
-                      value={newOrdProtein}
-                      onChange={(e) => setNewOrdProtein(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none focus:border-[#E2B660]"
-                    >
-                      <option value="">Default / N/A</option>
-                      <option value="Beef & Chicken">Beef & Chicken</option>
-                      <option value="Beef">Beef</option>
-                      <option value="Chicken">Chicken</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <div>
-                    <label className="text-xs font-semibold text-[#F6F1E9]/80">
-                      Handoff Mode
-                    </label>
-                    <select
-                      value={newOrdFulfillment}
-                      onChange={(e) =>
-                        setNewOrdFulfillment(e.target.value as FulfillmentType)
-                      }
-                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none focus:border-[#E2B660]"
-                    >
-                      <option value="KITCHEN_PICKUP">Saturday Kitchen Pickup</option>
-                      <option value="VIP_NW_PICKUP">NW VIP Express Pickup</option>
-                      <option value="ZONE_DELIVERY">Calgary Zone Delivery</option>
-                    </select>
-                  </div>
-
-                  {newOrdFulfillment !== "ZONE_DELIVERY" ? (
-                    <div>
-                      <label className="text-xs font-semibold text-[#F6F1E9]/80">
-                        Pickup Slot
-                      </label>
-                      <select
-                        value={newOrdSlotId}
-                        onChange={(e) => setNewOrdSlotId(e.target.value)}
-                        className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none focus:border-[#E2B660]"
-                      >
-                        {data.slots.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.label} ({s.booked_count}/{s.max_capacity})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  ) : (
-                    <>
-                      <div>
-                        <label className="text-xs font-semibold text-[#F6F1E9]/80">
-                          Street Address
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          value={newOrdAddress}
-                          onChange={(e) => setNewOrdAddress(e.target.value)}
-                          placeholder="1420 Kensington Rd NW"
-                          className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none focus:border-[#E2B660]"
-                        />
-                      </div>
-                      <div>
-                        <label className="text-xs font-semibold text-[#F6F1E9]/80">
-                          Postal Code
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          value={newOrdPostal}
-                          onChange={(e) => setNewOrdPostal(e.target.value)}
-                          placeholder="T2N 1N4"
-                          className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm uppercase outline-none focus:border-[#E2B660]"
-                        />
-                      </div>
-                    </>
-                  )}
-
-                  <div>
-                    <label className="text-xs font-semibold text-[#F6F1E9]/80">
-                      Payment Status
-                    </label>
-                    <select
-                      value={newOrdPayStatus}
-                      onChange={(e) =>
-                        setNewOrdPayStatus(e.target.value as PaymentStatus)
-                      }
-                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none focus:border-[#E2B660]"
-                    >
-                      {PAYMENT_STATUSES.map((s) => (
-                        <option key={s} value={s}>
-                          {s}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-[#F6F1E9]/80">Notes</label>
                   <input
                     type="text"
-                    value={newOrdNotes}
-                    onChange={(e) => setNewOrdNotes(e.target.value)}
-                    placeholder="Optional allergy note or payment method note"
-                    className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none focus:border-[#E2B660]"
+                    required
+                    placeholder="Customer Name *"
+                    value={newOrdName}
+                    onChange={(e) => setNewOrdName(e.target.value)}
+                    className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+                  />
+                  <input
+                    type="tel"
+                    required
+                    placeholder="Phone *"
+                    value={newOrdPhone}
+                    onChange={(e) => setNewOrdPhone(e.target.value)}
+                    className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+                  />
+                  <input
+                    type="email"
+                    placeholder="Email"
+                    value={newOrdEmail}
+                    onChange={(e) => setNewOrdEmail(e.target.value)}
+                    className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
                   />
                 </div>
-
+                <div className="grid gap-3 sm:grid-cols-4">
+                  <select
+                    value={newOrdSku}
+                    onChange={(e) => setNewOrdSku(e.target.value)}
+                    className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none sm:col-span-2"
+                  >
+                    {data.menu.map((m) => (
+                      <option key={m.id} value={m.sku}>
+                        {m.sku} — {m.name} (${m.base_price})
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={newOrdQty}
+                    onChange={(e) => setNewOrdQty(Number(e.target.value))}
+                    className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+                  />
+                  <select
+                    value={newOrdProtein}
+                    onChange={(e) => setNewOrdProtein(e.target.value)}
+                    className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+                  >
+                    <option value="">Protein: Default</option>
+                    <option value="Beef & Chicken">Beef & Chicken</option>
+                    <option value="Beef">Beef</option>
+                    <option value="Chicken">Chicken</option>
+                  </select>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <select
+                    value={newOrdFulfillment}
+                    onChange={(e) => setNewOrdFulfillment(e.target.value as FulfillmentType)}
+                    className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+                  >
+                    <option value="KITCHEN_PICKUP">Saturday Kitchen Pickup</option>
+                    <option value="VIP_NW_PICKUP">NW VIP Express Pickup</option>
+                    <option value="ZONE_DELIVERY">Calgary Zone Delivery</option>
+                  </select>
+                  {newOrdFulfillment !== "ZONE_DELIVERY" ? (
+                    <select
+                      value={newOrdSlotId}
+                      onChange={(e) => setNewOrdSlotId(e.target.value)}
+                      className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+                    >
+                      {scopedSlots.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.label}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <>
+                      <input
+                        type="text"
+                        required
+                        placeholder="Street Address"
+                        value={newOrdAddress}
+                        onChange={(e) => setNewOrdAddress(e.target.value)}
+                        className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+                      />
+                      <input
+                        type="text"
+                        required
+                        placeholder="Postal (T2N 1N4)"
+                        value={newOrdPostal}
+                        onChange={(e) => setNewOrdPostal(e.target.value)}
+                        className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm uppercase outline-none"
+                      />
+                    </>
+                  )}
+                  <select
+                    value={newOrdPayStatus}
+                    onChange={(e) => setNewOrdPayStatus(e.target.value as PaymentStatus)}
+                    className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+                  >
+                    {PAYMENT_STATUSES.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <input
+                  type="text"
+                  placeholder="Optional notes"
+                  value={newOrdNotes}
+                  onChange={(e) => setNewOrdNotes(e.target.value)}
+                  className="w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+                />
                 <button
                   type="submit"
                   disabled={busy}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#E2B660] px-5 py-2.5 text-xs font-bold text-[#1F1D1B] hover:bg-[#C9963B]"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#E2B660] px-5 py-2.5 text-xs font-bold text-[#1F1D1B]"
                 >
-                  <Save className="h-4 w-4" />
-                  Save Order to Database
+                  <Save className="h-4 w-4" /> Save Order
                 </button>
               </form>
             )}
 
-            {/* ORDERS LIST */}
             <div className="space-y-3">
               {filteredOrders.length === 0 ? (
                 <div className="rounded-2xl border border-[#F6F1E9]/10 bg-[#2B3529] p-8 text-center text-sm text-[#F6F1E9]/65">
-                  No orders match your filter.
+                  No orders recorded for this period yet.
                 </div>
               ) : (
                 filteredOrders.map((order) => (
@@ -901,15 +1521,7 @@ export function AdminDashboard() {
                           <span className="rounded bg-[#1F1D1B] px-2 py-0.5 text-[11px]">
                             {order.bag_number}
                           </span>
-                          <span
-                            className={`rounded px-2 py-0.5 text-[11px] ${
-                              order.payment_status === "PAID"
-                                ? "bg-emerald-500/20 text-emerald-300"
-                                : order.payment_status === "REFUNDED"
-                                ? "bg-[#C85A32]/25 text-[#F6F1E9]"
-                                : "bg-[#E2B660]/20 text-[#E2B660]"
-                            }`}
-                          >
+                          <span className="rounded bg-emerald-500/20 px-2 py-0.5 text-[11px] text-emerald-300">
                             {order.payment_status}
                           </span>
                           <span className="text-[#F6F1E9]/65">
@@ -918,14 +1530,12 @@ export function AdminDashboard() {
                               : order.pickup_slot_label || order.fulfillment_type}
                           </span>
                         </div>
-
                         <p className="text-base font-bold">
                           {order.customer_name}{" "}
                           <span className="text-xs font-normal text-[#F6F1E9]/70">
                             • {order.customer_phone} • {order.customer_email}
                           </span>
                         </p>
-
                         <p className="text-xs text-[#F6F1E9]/85">
                           {order.items
                             .map(
@@ -936,21 +1546,16 @@ export function AdminDashboard() {
                             )
                             .join("  •  ")}
                         </p>
-
                         <p className="text-xs tabular-nums text-[#F6F1E9]/70">
-                          Subtotal ${order.subtotal.toFixed(2)} + Delivery $
-                          {order.delivery_fee.toFixed(2)} + 5% GST ${order.gst_amount.toFixed(2)} ={" "}
+                          Total:{" "}
                           <strong className="text-[#E2B660]">
                             ${order.total_paid.toFixed(2)} CAD
-                          </strong>
-                          {order.customer_notes ? ` • Note: ${order.customer_notes}` : ""}
+                          </strong>{" "}
+                          (incl. 5% AB GST ${order.gst_amount.toFixed(2)})
                         </p>
                       </div>
-
-                      {/* Quick Inline Controls */}
                       <div className="flex flex-wrap items-center gap-2">
                         <select
-                          aria-label="Kitchen Status"
                           value={order.kitchen_status}
                           onChange={(e) =>
                             runAction(
@@ -970,34 +1575,26 @@ export function AdminDashboard() {
                             </option>
                           ))}
                         </select>
-
                         <button
                           type="button"
                           onClick={() => setEditingOrder(structuredClone(order))}
                           className="inline-flex items-center gap-1 rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-xs font-semibold hover:border-[#E2B660]"
                         >
-                          <Edit3 className="h-3.5 w-3.5" />
-                          Edit
+                          <Edit3 className="h-3.5 w-3.5" /> Edit
                         </button>
-
                         <button
                           type="button"
                           onClick={() => {
-                            if (
-                              window.confirm(
-                                `Delete order ${order.order_number} for ${order.customer_name}? This will restore its inventory & slot count.`
-                              )
-                            ) {
+                            if (window.confirm(`Delete order ${order.order_number}?`)) {
                               runAction(
                                 { action: "DELETE_ORDER", orderId: order.id },
-                                `Deleted ${order.order_number} and restored stock`
+                                `Deleted ${order.order_number}`
                               );
                             }
                           }}
                           className="inline-flex items-center gap-1 rounded-xl border border-[#C85A32]/50 bg-[#1F1D1B] px-3 py-2 text-xs font-semibold text-[#C85A32] hover:bg-[#C85A32] hover:text-white"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
-                          Delete
                         </button>
                       </div>
                     </div>
@@ -1009,208 +1606,149 @@ export function AdminDashboard() {
         )}
 
         {/* =========================================================
-            TAB 2: MENU MANAGER (FULL FORM CRUD)
+            TAB 4: MENU MANAGER (FULL CRUD)
            ========================================================= */}
         {tab === "menu" && (
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-3">
-              <div>
-                <h2 className="text-xl font-extrabold">Menu & Inventory Manager</h2>
-                <p className="text-xs text-[#F6F1E9]/70">
-                  Add, edit, hide, mark sold out, or delete any menu dish. Changes go live
-                  immediately on nasims.ca.
-                </p>
-              </div>
+              <h2 className="text-xl font-extrabold">Menu & Inventory Manager</h2>
               <button
                 type="button"
                 onClick={openNewMenuForm}
                 className="inline-flex items-center gap-2 rounded-xl bg-[#C85A32] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#A94724]"
               >
-                <Plus className="h-4 w-4" />
-                Add New Dish
+                <Plus className="h-4 w-4" /> Add New Dish
               </button>
             </div>
 
-            {/* ADD / EDIT MENU ITEM FORM */}
             {menuFormOpen && (
               <form
                 onSubmit={handleMenuFormSubmit}
-                className="rounded-2xl border border-[#E2B660]/40 bg-[#2B3529] p-5 space-y-4"
+                className="space-y-4 rounded-2xl border border-[#E2B660]/40 bg-[#2B3529] p-5"
               >
                 <div className="flex items-center justify-between">
                   <h3 className="text-base font-bold text-[#E2B660]">
-                    {editingMenuId ? `Edit Menu Item (${mSku})` : "Add New Menu Dish"}
+                    {editingMenuId ? `Edit Dish (${mSku})` : "Add New Dish"}
                   </h3>
-                  <button
-                    type="button"
-                    onClick={() => setMenuFormOpen(false)}
-                    className="text-[#F6F1E9]/60 hover:text-white"
-                  >
+                  <button type="button" onClick={() => setMenuFormOpen(false)}>
                     <X className="h-4 w-4" />
                   </button>
                 </div>
-
                 <div className="grid gap-3 sm:grid-cols-4">
-                  <div>
-                    <label className="text-xs font-semibold text-[#F6F1E9]/80">SKU *</label>
-                    <input
-                      type="text"
-                      required
-                      value={mSku}
-                      onChange={(e) => setMSku(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm uppercase outline-none focus:border-[#E2B660]"
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <label className="text-xs font-semibold text-[#F6F1E9]/80">
-                      Dish Name *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={mName}
-                      onChange={(e) => setMName(e.target.value)}
-                      placeholder="e.g. Charred Lamb Protein Bowl"
-                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none focus:border-[#E2B660]"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-semibold text-[#F6F1E9]/80">
-                      Category *
-                    </label>
-                    <select
-                      value={mCategory}
-                      onChange={(e) => setMCategory(e.target.value as MenuCategory)}
-                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none focus:border-[#E2B660]"
-                    >
-                      <option value="MAIN_BOX">2-Person Main Box</option>
-                      <option value="ADD_ON">Bread / Extra Protein</option>
-                      <option value="DESSERT">Dessert</option>
-                    </select>
-                  </div>
+                  <input
+                    type="text"
+                    required
+                    placeholder="SKU *"
+                    value={mSku}
+                    onChange={(e) => setMSku(e.target.value)}
+                    className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm uppercase outline-none"
+                  />
+                  <input
+                    type="text"
+                    required
+                    placeholder="Dish Name *"
+                    value={mName}
+                    onChange={(e) => setMName(e.target.value)}
+                    className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none sm:col-span-2"
+                  />
+                  <select
+                    value={mCategory}
+                    onChange={(e) => setMCategory(e.target.value as MenuCategory)}
+                    className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+                  >
+                    <option value="MAIN_BOX">2-Person Main Box</option>
+                    <option value="ADD_ON">Bread / Extra Protein</option>
+                    <option value="DESSERT">Dessert</option>
+                  </select>
                 </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
                   <div>
-                    <label className="text-xs font-semibold text-[#F6F1E9]/80">Tagline</label>
-                    <input
-                      type="text"
-                      value={mTagline}
-                      onChange={(e) => setMTagline(e.target.value)}
-                      placeholder="Short punchy subtitle"
-                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none focus:border-[#E2B660]"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-semibold text-[#F6F1E9]/80">
-                      Packaging Vessel
-                    </label>
-                    <input
-                      type="text"
-                      value={mVessel}
-                      onChange={(e) => setMVessel(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none focus:border-[#E2B660]"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid gap-3 grid-cols-2 sm:grid-cols-4 lg:grid-cols-7">
-                  <div>
-                    <label className="text-xs font-semibold text-[#F6F1E9]/80">Price ($)</label>
+                    <label className="text-[11px] text-[#F6F1E9]/70">Price ($)</label>
                     <input
                       type="number"
                       step="0.5"
                       min={1}
-                      required
                       value={mPrice}
                       onChange={(e) => setMPrice(Number(e.target.value))}
-                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none focus:border-[#E2B660]"
+                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-2.5 py-2 text-sm outline-none"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-[#F6F1E9]/80">Batch Cap</label>
+                    <label className="text-[11px] text-[#F6F1E9]/70">Batch Cap</label>
                     <input
                       type="number"
                       min={0}
                       value={mCap}
                       onChange={(e) => setMCap(Number(e.target.value))}
-                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none focus:border-[#E2B660]"
+                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-2.5 py-2 text-sm outline-none"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-[#F6F1E9]/80">Sold Qty</label>
+                    <label className="text-[11px] text-[#F6F1E9]/70">Sold Qty</label>
                     <input
                       type="number"
                       min={0}
                       value={mSold}
                       onChange={(e) => setMSold(Number(e.target.value))}
-                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none focus:border-[#E2B660]"
+                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-2.5 py-2 text-sm outline-none"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-[#F6F1E9]/80">Protein (g)</label>
+                    <label className="text-[11px] text-[#F6F1E9]/70">Protein (g)</label>
                     <input
                       type="number"
                       min={0}
                       value={mProtein}
                       onChange={(e) => setMProtein(Number(e.target.value))}
-                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none focus:border-[#E2B660]"
+                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-2.5 py-2 text-sm outline-none"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-[#F6F1E9]/80">Carbs (g)</label>
+                    <label className="text-[11px] text-[#F6F1E9]/70">Carbs (g)</label>
                     <input
                       type="number"
                       min={0}
                       value={mCarbs}
                       onChange={(e) => setMCarbs(Number(e.target.value))}
-                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none focus:border-[#E2B660]"
+                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-2.5 py-2 text-sm outline-none"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-[#F6F1E9]/80">Fat (g)</label>
+                    <label className="text-[11px] text-[#F6F1E9]/70">Fat (g)</label>
                     <input
                       type="number"
                       min={0}
                       value={mFat}
                       onChange={(e) => setMFat(Number(e.target.value))}
-                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none focus:border-[#E2B660]"
+                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-2.5 py-2 text-sm outline-none"
                     />
                   </div>
                   <div>
-                    <label className="text-xs font-semibold text-[#F6F1E9]/80">Calories</label>
+                    <label className="text-[11px] text-[#F6F1E9]/70">Calories</label>
                     <input
                       type="number"
                       min={0}
                       value={mCalories}
                       onChange={(e) => setMCalories(Number(e.target.value))}
-                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none focus:border-[#E2B660]"
+                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-2.5 py-2 text-sm outline-none"
                     />
                   </div>
                 </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-[#F6F1E9]/80">
-                    Description
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={mDesc}
-                    onChange={(e) => setMDesc(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none focus:border-[#E2B660]"
-                  />
-                </div>
-
+                <textarea
+                  rows={2}
+                  placeholder="Dish Description"
+                  value={mDesc}
+                  onChange={(e) => setMDesc(e.target.value)}
+                  className="w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+                />
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>
-                    <label className="text-xs font-semibold text-[#F6F1E9]/80">
-                      Image Path / URL
-                    </label>
                     <input
                       type="text"
+                      placeholder="Image URL"
                       value={mImage}
                       onChange={(e) => setMImage(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none focus:border-[#E2B660]"
+                      className="w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
                     />
                     <div className="mt-1.5 flex flex-wrap gap-1">
                       {IMAGE_PRESETS.map((p) => (
@@ -1218,27 +1756,22 @@ export function AdminDashboard() {
                           key={p.url}
                           type="button"
                           onClick={() => setMImage(p.url)}
-                          className="rounded bg-[#1F1D1B] px-2 py-0.5 text-[10px] text-[#E2B660] hover:bg-[#3D4A3A]"
+                          className="rounded bg-[#1F1D1B] px-2 py-0.5 text-[10px] text-[#E2B660]"
                         >
                           {p.label}
                         </button>
                       ))}
                     </div>
                   </div>
-                  <div>
-                    <label className="text-xs font-semibold text-[#F6F1E9]/80">
-                      Reheating Instructions
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={mReheat}
-                      onChange={(e) => setMReheat(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none focus:border-[#E2B660]"
-                    />
-                  </div>
+                  <textarea
+                    rows={2}
+                    placeholder="Reheating instructions"
+                    value={mReheat}
+                    onChange={(e) => setMReheat(e.target.value)}
+                    className="w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+                  />
                 </div>
-
-                <div className="flex flex-wrap items-center gap-6 text-xs font-semibold">
+                <div className="flex flex-wrap gap-6 text-xs font-semibold">
                   <label className="flex items-center gap-2">
                     <input
                       type="checkbox"
@@ -1258,37 +1791,23 @@ export function AdminDashboard() {
                     Visible on live storefront
                   </label>
                 </div>
-
-                <div className="flex gap-2">
-                  <button
-                    type="submit"
-                    disabled={busy}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#E2B660] px-5 py-2.5 text-xs font-bold text-[#1F1D1B] hover:bg-[#C9963B]"
-                  >
-                    <Save className="h-4 w-4" />
-                    {editingMenuId ? "Save Dish Changes" : "Add Dish to Menu"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMenuFormOpen(false)}
-                    className="rounded-xl border border-[#F6F1E9]/15 px-4 py-2.5 text-xs font-semibold"
-                  >
-                    Cancel
-                  </button>
-                </div>
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#E2B660] px-5 py-2.5 text-xs font-bold text-[#1F1D1B]"
+                >
+                  <Save className="h-4 w-4" /> Save Dish
+                </button>
               </form>
             )}
 
-            {/* MENU CARDS */}
             <div className="grid gap-4 md:grid-cols-2">
               {data.menu.map((item) => {
                 const soldOut = item.sold_qty >= item.initial_cap;
                 return (
                   <div
                     key={item.id}
-                    className={`flex flex-col justify-between gap-4 rounded-2xl border bg-[#2B3529] p-4 ${
-                      item.is_active ? "border-[#F6F1E9]/10" : "border-[#C85A32]/40 opacity-70"
-                    }`}
+                    className="flex flex-col justify-between gap-4 rounded-2xl border border-[#F6F1E9]/10 bg-[#2B3529] p-4"
                   >
                     <div className="flex items-start gap-3">
                       <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-[#1F1D1B]">
@@ -1301,48 +1820,34 @@ export function AdminDashboard() {
                         />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 text-xs">
-                          <span className="font-bold text-[#E2B660]">{item.sku}</span>
-                          <span className="text-[#F6F1E9]/60">{item.category}</span>
-                          {!item.is_active && (
-                            <span className="rounded bg-[#C85A32]/25 px-1.5 py-0.5 text-[10px] font-bold">
-                              HIDDEN
-                            </span>
-                          )}
-                        </div>
+                        <p className="text-xs font-bold text-[#E2B660]">
+                          {item.sku} • {item.category}
+                        </p>
                         <h3 className="truncate text-base font-bold">{item.name}</h3>
-                        <p className="mt-0.5 text-xs tabular-nums text-[#F6F1E9]/80">
+                        <p className="text-xs tabular-nums text-[#F6F1E9]/80">
                           ${item.base_price} CAD • {item.protein_grams}g Protein • Sold{" "}
-                          <strong>
-                            {item.sold_qty}/{item.initial_cap}
-                          </strong>
+                          {item.sold_qty}/{item.initial_cap}
                         </p>
                       </div>
                     </div>
-
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
                         onClick={() => openEditMenuForm(item)}
                         className="inline-flex items-center gap-1 rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-1.5 text-xs font-semibold hover:border-[#E2B660]"
                       >
-                        <Pencil className="h-3.5 w-3.5" />
-                        Edit Form
+                        <Pencil className="h-3.5 w-3.5" /> Edit
                       </button>
                       <button
                         type="button"
                         onClick={() =>
                           runAction(
                             { action: "TOGGLE_SKU_SOLDOUT", id: item.id },
-                            soldOut
-                              ? `Restocked ${item.name}`
-                              : `Marked ${item.name} SOLD OUT`
+                            soldOut ? `Restocked ${item.name}` : `Marked ${item.name} SOLD OUT`
                           )
                         }
                         className={`rounded-xl px-3 py-1.5 text-xs font-bold ${
-                          soldOut
-                            ? "bg-[#E2B660] text-[#1F1D1B]"
-                            : "bg-[#C85A32] text-white"
+                          soldOut ? "bg-[#E2B660] text-[#1F1D1B]" : "bg-[#C85A32] text-white"
                         }`}
                       >
                         {soldOut ? "Restock (+5)" : "Mark Sold Out"}
@@ -1350,11 +1855,7 @@ export function AdminDashboard() {
                       <button
                         type="button"
                         onClick={() => {
-                          if (
-                            window.confirm(
-                              `Permanently remove "${item.name}" from the menu?`
-                            )
-                          ) {
+                          if (window.confirm(`Delete "${item.name}"?`)) {
                             runAction(
                               { action: "DELETE_MENU_ITEM", id: item.id },
                               `Deleted ${item.name}`
@@ -1363,8 +1864,7 @@ export function AdminDashboard() {
                         }}
                         className="inline-flex items-center gap-1 rounded-xl border border-[#C85A32]/40 bg-[#1F1D1B] px-3 py-1.5 text-xs font-semibold text-[#C85A32] hover:bg-[#C85A32] hover:text-white"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        Delete
+                        <Trash2 className="h-3.5 w-3.5" /> Delete
                       </button>
                     </div>
                   </div>
@@ -1375,292 +1875,7 @@ export function AdminDashboard() {
         )}
 
         {/* =========================================================
-            TAB 3: DROP SETTINGS & PICKUP SLOTS FORM
-           ========================================================= */}
-        {tab === "drop" && (
-          <div className="grid gap-6 lg:grid-cols-2">
-            {/* Drop Settings Form */}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                runAction(
-                  { action: "UPDATE_DROP_CONFIG", drop: dropForm },
-                  "Saved live drop settings!"
-                );
-              }}
-              className="space-y-4 rounded-2xl border border-[#F6F1E9]/10 bg-[#2B3529] p-5"
-            >
-              <h2 className="text-lg font-extrabold">Weekly Drop Configuration</h2>
-
-              <div>
-                <label className="text-xs font-semibold text-[#F6F1E9]/80">
-                  Batch Title
-                </label>
-                <input
-                  type="text"
-                  value={dropForm.title}
-                  onChange={(e) => setDropForm({ ...dropForm, title: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2.5 text-sm outline-none focus:border-[#E2B660]"
-                />
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="text-xs font-semibold text-[#F6F1E9]/80">
-                    Storefront Status
-                  </label>
-                  <select
-                    value={dropForm.status}
-                    onChange={(e) =>
-                      setDropForm({ ...dropForm, status: e.target.value as DropStatus })
-                    }
-                    className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2.5 text-sm font-bold text-[#E2B660] outline-none"
-                  >
-                    <option value="LIVE">LIVE (Accepting Orders)</option>
-                    <option value="WAITLIST">WAITLIST (Countdown Only)</option>
-                    <option value="SOLD_OUT">SOLD_OUT</option>
-                    <option value="CLOSED">CLOSED</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-[#F6F1E9]/80">
-                    Saturday Service Date Label
-                  </label>
-                  <input
-                    type="text"
-                    value={dropForm.service_date_label}
-                    onChange={(e) =>
-                      setDropForm({ ...dropForm, service_date_label: e.target.value })
-                    }
-                    className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2.5 text-sm outline-none focus:border-[#E2B660]"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="text-xs font-semibold text-[#F6F1E9]/80">
-                  Pickup Location Label
-                </label>
-                <input
-                  type="text"
-                  value={dropForm.pickup_location_label}
-                  onChange={(e) =>
-                    setDropForm({ ...dropForm, pickup_location_label: e.target.value })
-                  }
-                  className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2.5 text-sm outline-none focus:border-[#E2B660]"
-                />
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div>
-                  <label className="text-xs font-semibold text-[#F6F1E9]/80">
-                    Max Delivery Stops
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={dropForm.max_delivery_stops}
-                    onChange={(e) =>
-                      setDropForm({
-                        ...dropForm,
-                        max_delivery_stops: Number(e.target.value),
-                      })
-                    }
-                    className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-[#F6F1E9]/80">
-                    Delivery Fee ($)
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={dropForm.flat_delivery_fee}
-                    onChange={(e) =>
-                      setDropForm({
-                        ...dropForm,
-                        flat_delivery_fee: Number(e.target.value),
-                      })
-                    }
-                    className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-[#F6F1E9]/80">
-                    Free Delivery Over ($)
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={dropForm.free_delivery_threshold}
-                    onChange={(e) =>
-                      setDropForm({
-                        ...dropForm,
-                        free_delivery_threshold: Number(e.target.value),
-                      })
-                    }
-                    className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-2 pt-2">
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#E2B660] px-5 py-2.5 text-xs font-bold text-[#1F1D1B] hover:bg-[#C9963B]"
-                >
-                  <Save className="h-4 w-4" />
-                  Save Drop Settings
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        "Start next week's batch? This resets sold quantities & slot bookings to 0 and sets status to WAITLIST."
-                      )
-                    ) {
-                      runAction(
-                        { action: "CLONE_NEXT_DROP" },
-                        "Rolled over to next week's batch!"
-                      );
-                    }
-                  }}
-                  className="rounded-xl border border-[#C85A32] px-4 py-2.5 text-xs font-bold text-[#C85A32] hover:bg-[#C85A32] hover:text-white"
-                >
-                  Reset & Start Next Week’s Batch
-                </button>
-              </div>
-            </form>
-
-            {/* Pickup Slots CRUD */}
-            <div className="space-y-4 rounded-2xl border border-[#F6F1E9]/10 bg-[#2B3529] p-5">
-              <h2 className="text-lg font-extrabold">Saturday Afternoon Pickup Slots</h2>
-
-              <div className="space-y-2">
-                {data.slots.map((s) => (
-                  <div
-                    key={s.id}
-                    className="flex items-center justify-between gap-2 rounded-xl bg-[#1F1D1B] px-3.5 py-2.5 text-xs"
-                  >
-                    <div>
-                      <p className="font-bold">
-                        {s.label}{" "}
-                        {s.tier === "VIP_NW_EXPRESS" && (
-                          <span className="ml-1 rounded bg-[#E2B660]/20 px-1.5 py-0.5 text-[10px] text-[#E2B660]">
-                            VIP NW
-                          </span>
-                        )}
-                      </p>
-                      <p className="text-[#F6F1E9]/65 tabular-nums">
-                        Booked {s.booked_count} / {s.max_capacity}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          runAction(
-                            {
-                              action: "UPDATE_SLOT",
-                              slot: { id: s.id, max_capacity: s.max_capacity + 2 },
-                            },
-                            `Increased ${s.label} capacity to ${s.max_capacity + 2}`
-                          )
-                        }
-                        className="rounded-lg border border-[#F6F1E9]/15 px-2.5 py-1 font-bold hover:border-[#E2B660]"
-                      >
-                        +2 Cap
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (window.confirm(`Delete pickup slot "${s.label}"?`)) {
-                            runAction(
-                              { action: "DELETE_SLOT", slotId: s.id },
-                              `Deleted slot ${s.label}`
-                            );
-                          }
-                        }}
-                        className="rounded-lg border border-[#C85A32]/40 p-1.5 text-[#C85A32] hover:bg-[#C85A32] hover:text-white"
-                        title="Delete slot"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Add New Slot Form */}
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!newSlotLabel.trim()) return;
-                  runAction(
-                    {
-                      action: "CREATE_SLOT",
-                      slot: {
-                        label: newSlotLabel,
-                        tier: newSlotTier,
-                        max_capacity: Number(newSlotCap),
-                      },
-                    },
-                    `Added pickup window ${newSlotLabel}`
-                  ).then((ok) => {
-                    if (ok) setNewSlotLabel("");
-                  });
-                }}
-                className="space-y-2.5 border-t border-[#F6F1E9]/10 pt-4"
-              >
-                <p className="text-xs font-bold text-[#E2B660]">+ Add Pickup Window</p>
-                <div className="grid gap-2 sm:grid-cols-3">
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. 4:15 PM – 5:00 PM"
-                    value={newSlotLabel}
-                    onChange={(e) => setNewSlotLabel(e.target.value)}
-                    className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-xs outline-none sm:col-span-2"
-                  />
-                  <input
-                    type="number"
-                    min={1}
-                    max={50}
-                    value={newSlotCap}
-                    onChange={(e) => setNewSlotCap(Number(e.target.value))}
-                    className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-xs outline-none"
-                  />
-                </div>
-                <div className="flex gap-2">
-                  <select
-                    value={newSlotTier}
-                    onChange={(e) =>
-                      setNewSlotTier(
-                        e.target.value as "KITCHEN_PICKUP" | "VIP_NW_EXPRESS"
-                      )
-                    }
-                    className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-xs outline-none"
-                  >
-                    <option value="KITCHEN_PICKUP">Kitchen Pickup</option>
-                    <option value="VIP_NW_EXPRESS">VIP NW Express</option>
-                  </select>
-                  <button
-                    type="submit"
-                    className="rounded-xl bg-[#C85A32] px-4 py-2 text-xs font-bold text-white hover:bg-[#A94724]"
-                  >
-                    Add Slot
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
-
-        {/* =========================================================
-            TAB 4: KITCHEN PREP & SATURDAY ROUTES
+            TAB 5: KITCHEN PREP & ROUTES (SCOPED TO SELECTED WEEK)
            ========================================================= */}
         {tab === "kitchen" && (
           <div className="grid gap-6 lg:grid-cols-2">
@@ -1668,32 +1883,35 @@ export function AdminDashboard() {
               <div className="flex items-center gap-2 text-[#E2B660]">
                 <ChefHat className="h-5 w-5" />
                 <h2 className="text-lg font-extrabold text-[#F6F1E9]">
-                  Zero-Math Production Sheet (PAID Orders)
+                  Production Sheet ({currentDropObj.service_date_label})
                 </h2>
               </div>
               <div className="space-y-2">
-                {Object.entries(data.prepTotals).map(([ingredient, amount]) => {
-                  const isGrams = ingredient.includes("(g)");
-                  return (
-                    <div
-                      key={ingredient}
-                      className="flex items-center justify-between rounded-xl bg-[#1F1D1B] px-3.5 py-2.5 text-sm"
-                    >
-                      <span>{ingredient.replace(" (g)", "")}</span>
-                      <span className="font-bold tabular-nums text-[#E2B660]">
-                        {isGrams ? `${(amount / 1000).toFixed(2)} kg` : `${amount}×`}
-                      </span>
-                    </div>
-                  );
-                })}
+                {Object.entries(scopedPrepTotals).length === 0 ? (
+                  <p className="text-xs text-[#F6F1E9]/65">No PAID orders for this period yet.</p>
+                ) : (
+                  Object.entries(scopedPrepTotals).map(([ingredient, amount]) => {
+                    const isGrams = ingredient.includes("(g)");
+                    return (
+                      <div
+                        key={ingredient}
+                        className="flex items-center justify-between rounded-xl bg-[#1F1D1B] px-3.5 py-2.5 text-sm"
+                      >
+                        <span>{ingredient.replace(" (g)", "")}</span>
+                        <span className="font-bold tabular-nums text-[#E2B660]">
+                          {isGrams ? `${(amount / 1000).toFixed(2)} kg` : `${amount}×`}
+                        </span>
+                      </div>
+                    );
+                  })
+                )}
               </div>
-
               <div className="border-t border-[#F6F1E9]/10 pt-4">
                 <p className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#E2B660]">
                   <Package className="h-4 w-4" /> Packaging Pick-List
                 </p>
                 <div className="space-y-1.5">
-                  {Object.entries(data.packagingCounts).map(([vessel, count]) => (
+                  {Object.entries(scopedPackagingCounts).map(([vessel, count]) => (
                     <div
                       key={vessel}
                       className="flex justify-between rounded-lg bg-[#1F1D1B] px-3 py-2 text-xs"
@@ -1732,18 +1950,17 @@ export function AdminDashboard() {
                   </div>
                 ))}
               </div>
-
               {deliveryOrders.length > 0 && (
                 <div className="space-y-2 border-t border-[#F6F1E9]/10 pt-4">
                   <p className="text-xs font-bold uppercase tracking-wider text-[#E2B660]">
-                    Zone Delivery Stops ({deliveryOrders.length})
+                    Delivery Stops ({deliveryOrders.length})
                   </p>
                   {deliveryOrders.map((o, i) => (
                     <div key={o.id} className="rounded-xl bg-[#1F1D1B] p-3 text-xs">
                       <p className="font-bold text-[#E2B660]">
                         Stop #{i + 1} • {o.delivery_zone} • {o.bag_number}
                       </p>
-                      <p className="mt-0.5 font-semibold">{o.customer_name}</p>
+                      <p className="font-semibold">{o.customer_name}</p>
                       <p className="text-[#F6F1E9]/75">
                         {o.delivery_address} ({o.postal_code}) • {o.customer_phone}
                       </p>
@@ -1753,10 +1970,9 @@ export function AdminDashboard() {
                     href={googleMapsRouteUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-[#E2B660] py-3 text-xs font-bold text-[#1F1D1B] hover:bg-[#C9963B]"
+                    className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-[#E2B660] py-3 text-xs font-bold text-[#1F1D1B]"
                   >
-                    <Navigation className="h-4 w-4" />
-                    Open Multi-Stop Google Maps Route
+                    <Navigation className="h-4 w-4" /> Open Multi-Stop Google Maps Route
                   </a>
                 </div>
               )}
@@ -1765,166 +1981,377 @@ export function AdminDashboard() {
         )}
 
         {/* =========================================================
-            TAB 5: WAITLIST & BACKUP / RESTORE
+            TAB 6: CUSTOMERS CRM, WAITLIST & BACKUP
            ========================================================= */}
-        {tab === "waitlist" && (
-          <div className="grid gap-6 lg:grid-cols-2">
-            <div className="space-y-4 rounded-2xl border border-[#F6F1E9]/10 bg-[#2B3529] p-5">
+        {tab === "customers" && (
+          <div className="space-y-6">
+            {/* Customer CRM Table */}
+            <div className="space-y-3 rounded-2xl border border-[#F6F1E9]/10 bg-[#2B3529] p-5">
               <h2 className="text-lg font-extrabold">
-                VIP Waitlist ({data.waitlist.length})
+                Customer CRM — All-Time Repeat Buyers ({data.customers.length})
               </h2>
-
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  runAction(
-                    {
-                      action: "ADD_WAITLIST_ENTRY",
-                      subscriber: {
-                        first_name: newWlName,
-                        phone_e164: newWlPhone,
-                        email: newWlEmail,
-                        preferred_zone: newWlZone,
-                      },
-                    },
-                    "Added VIP subscriber"
-                  ).then((ok) => {
-                    if (ok) {
-                      setNewWlName("");
-                      setNewWlPhone("");
-                      setNewWlEmail("");
-                    }
-                  });
-                }}
-                className="grid gap-2 sm:grid-cols-2"
-              >
-                <input
-                  type="text"
-                  placeholder="First Name"
-                  value={newWlName}
-                  onChange={(e) => setNewWlName(e.target.value)}
-                  className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-xs outline-none"
-                />
-                <input
-                  type="tel"
-                  required
-                  placeholder="Phone (403)..."
-                  value={newWlPhone}
-                  onChange={(e) => setNewWlPhone(e.target.value)}
-                  className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-xs outline-none"
-                />
-                <input
-                  type="email"
-                  required
-                  placeholder="Email"
-                  value={newWlEmail}
-                  onChange={(e) => setNewWlEmail(e.target.value)}
-                  className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-xs outline-none"
-                />
-                <div className="flex gap-2">
-                  <select
-                    value={newWlZone}
-                    onChange={(e) => setNewWlZone(e.target.value)}
-                    className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-2.5 py-2 text-xs outline-none"
-                  >
-                    <option value="NW">NW</option>
-                    <option value="CENTRAL">Central</option>
-                    <option value="SW">SW</option>
-                    <option value="NE">NE</option>
-                    <option value="SE">SE</option>
-                  </select>
-                  <button
-                    type="submit"
-                    className="flex-1 rounded-xl bg-[#C85A32] px-3 py-2 text-xs font-bold text-white hover:bg-[#A94724]"
-                  >
-                    + Add VIP
-                  </button>
-                </div>
-              </form>
-
-              <div className="space-y-2">
-                {data.waitlist.map((w) => (
+              <div className="grid gap-3 md:grid-cols-2">
+                {data.customers.map((c) => (
                   <div
-                    key={w.id}
-                    className="flex items-center justify-between rounded-xl bg-[#1F1D1B] px-3.5 py-2.5 text-xs"
+                    key={c.email + c.phone}
+                    className="flex items-center justify-between rounded-xl bg-[#1F1D1B] p-3.5 text-xs"
                   >
                     <div>
-                      <p className="font-bold">
-                        VIP #{w.vip_number} {w.first_name ? `— ${w.first_name}` : ""}
-                      </p>
+                      <p className="text-sm font-bold">{c.name}</p>
                       <p className="text-[#F6F1E9]/70">
-                        {w.phone_e164} • {w.email} ({w.preferred_zone})
+                        {c.phone} • {c.email}
+                      </p>
+                      <p className="mt-0.5 text-[#F6F1E9]/55">
+                        Last order: {formatReadableDate(c.lastOrderDate)}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        runAction(
-                          { action: "DELETE_WAITLIST_ENTRY", id: w.id },
-                          "Removed subscriber"
-                        )
-                      }
-                      className="rounded-lg border border-[#C85A32]/40 p-1.5 text-[#C85A32] hover:bg-[#C85A32] hover:text-white"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    <div className="text-right tabular-nums">
+                      <p className="text-sm font-extrabold text-[#E2B660]">
+                        ${c.lifetimeValue.toFixed(2)}
+                      </p>
+                      <p className="text-[#F6F1E9]/75">{c.totalOrders} order(s)</p>
+                    </div>
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* Fail-Proof Backup & Restore */}
-            <div className="space-y-4 rounded-2xl border border-[#E2B660]/30 bg-[#2B3529] p-5">
-              <div className="flex items-center gap-2 text-[#E2B660]">
-                <Database className="h-5 w-5" />
-                <h2 className="text-lg font-extrabold text-[#F6F1E9]">
-                  Database Storage & Fail-Proof Backup
-                </h2>
-              </div>
-              <p className="text-xs leading-relaxed text-[#F6F1E9]/80">
-                All orders, menu items, pickup slots, and VIP waitlist subscribers are saved
-                automatically to{" "}
-                <strong>
-                  {data.storageMode === "VERCEL_BLOB_PRIVATE"
-                    ? "Private Vercel Blob Storage (encrypted, private, persistent across deployments)"
-                    : "Local JSON file storage"}
-                </strong>
-                . Download a CSV or full JSON snapshot anytime.
-              </p>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={exportOrdersCsv}
-                  className="flex items-center justify-center gap-2 rounded-xl bg-[#E2B660] py-3 text-xs font-bold text-[#1F1D1B] hover:bg-[#C9963B]"
+            <div className="grid gap-6 lg:grid-cols-2">
+              {/* Waitlist */}
+              <div className="space-y-4 rounded-2xl border border-[#F6F1E9]/10 bg-[#2B3529] p-5">
+                <h3 className="text-lg font-extrabold">VIP Waitlist ({data.waitlist.length})</h3>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    runAction(
+                      {
+                        action: "ADD_WAITLIST_ENTRY",
+                        subscriber: {
+                          first_name: newWlName,
+                          phone_e164: newWlPhone,
+                          email: newWlEmail,
+                          preferred_zone: newWlZone,
+                        },
+                      },
+                      "Added VIP subscriber"
+                    ).then((ok) => {
+                      if (ok) {
+                        setNewWlName("");
+                        setNewWlPhone("");
+                        setNewWlEmail("");
+                      }
+                    });
+                  }}
+                  className="grid gap-2 sm:grid-cols-2"
                 >
-                  <Download className="h-4 w-4" />
-                  Export Orders CSV (Excel)
-                </button>
-                <button
-                  type="button"
-                  onClick={exportJsonBackup}
-                  className="flex items-center justify-center gap-2 rounded-xl border border-[#F6F1E9]/20 bg-[#1F1D1B] py-3 text-xs font-bold hover:border-[#E2B660]"
-                >
-                  <Download className="h-4 w-4 text-[#E2B660]" />
-                  Download Full JSON Backup
-                </button>
+                  <input
+                    type="text"
+                    placeholder="First Name"
+                    value={newWlName}
+                    onChange={(e) => setNewWlName(e.target.value)}
+                    className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-xs outline-none"
+                  />
+                  <input
+                    type="tel"
+                    required
+                    placeholder="Phone"
+                    value={newWlPhone}
+                    onChange={(e) => setNewWlPhone(e.target.value)}
+                    className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-xs outline-none"
+                  />
+                  <input
+                    type="email"
+                    required
+                    placeholder="Email"
+                    value={newWlEmail}
+                    onChange={(e) => setNewWlEmail(e.target.value)}
+                    className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-xs outline-none"
+                  />
+                  <div className="flex gap-2">
+                    <select
+                      value={newWlZone}
+                      onChange={(e) => setNewWlZone(e.target.value)}
+                      className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-2.5 py-2 text-xs outline-none"
+                    >
+                      <option value="NW">NW</option>
+                      <option value="CENTRAL">Central</option>
+                      <option value="SW">SW</option>
+                      <option value="NE">NE</option>
+                      <option value="SE">SE</option>
+                    </select>
+                    <button
+                      type="submit"
+                      className="flex-1 rounded-xl bg-[#C85A32] px-3 py-2 text-xs font-bold text-white"
+                    >
+                      + Add VIP
+                    </button>
+                  </div>
+                </form>
+                <div className="space-y-2">
+                  {data.waitlist.map((w) => (
+                    <div
+                      key={w.id}
+                      className="flex items-center justify-between rounded-xl bg-[#1F1D1B] px-3.5 py-2.5 text-xs"
+                    >
+                      <div>
+                        <p className="font-bold">
+                          VIP #{w.vip_number} {w.first_name ? `— ${w.first_name}` : ""}
+                        </p>
+                        <p className="text-[#F6F1E9]/70">
+                          {w.phone_e164} • {w.email} ({w.preferred_zone})
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          runAction(
+                            { action: "DELETE_WAITLIST_ENTRY", id: w.id },
+                            "Removed subscriber"
+                          )
+                        }
+                        className="rounded-lg border border-[#C85A32]/40 p-1.5 text-[#C85A32]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
               </div>
 
-              <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#F6F1E9]/25 bg-[#1F1D1B]/60 py-4 text-xs font-semibold text-[#F6F1E9]/80 hover:border-[#E2B660]">
-                <Upload className="h-4 w-4 text-[#E2B660]" />
-                Restore from JSON Backup File
-                <input
-                  type="file"
-                  accept="application/json"
-                  onChange={handleImportBackup}
-                  className="hidden"
-                />
-              </label>
+              {/* Backup & Restore */}
+              <div className="space-y-4 rounded-2xl border border-[#E2B660]/30 bg-[#2B3529] p-5">
+                <div className="flex items-center gap-2 text-[#E2B660]">
+                  <Database className="h-5 w-5" />
+                  <h3 className="text-lg font-extrabold text-[#F6F1E9]">
+                    Permanent Cloud Storage & Backups
+                  </h3>
+                </div>
+                <p className="text-xs leading-relaxed text-[#F6F1E9]/80">
+                  Every week’s drop schedule, orders, menu, and customers are permanently saved in
+                  Private Vercel Blob Storage (S3-backed, 99.999999999% durability). Archiving a
+                  week also writes a separate immutable file (`nasims/archives/drop-XX.json`).
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    onClick={exportOrdersCsv}
+                    className="flex items-center justify-center gap-2 rounded-xl bg-[#E2B660] py-3 text-xs font-bold text-[#1F1D1B]"
+                  >
+                    <Download className="h-4 w-4" /> Export Period CSV
+                  </button>
+                  <button
+                    type="button"
+                    onClick={exportJsonBackup}
+                    className="flex items-center justify-center gap-2 rounded-xl border border-[#F6F1E9]/20 bg-[#1F1D1B] py-3 text-xs font-bold"
+                  >
+                    <Download className="h-4 w-4 text-[#E2B660]" /> Full JSON Backup
+                  </button>
+                </div>
+                <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#F6F1E9]/25 bg-[#1F1D1B]/60 py-4 text-xs font-semibold hover:border-[#E2B660]">
+                  <Upload className="h-4 w-4 text-[#E2B660]" /> Restore from JSON Backup File
+                  <input
+                    type="file"
+                    accept="application/json"
+                    onChange={handleImportBackup}
+                    className="hidden"
+                  />
+                </label>
+              </div>
             </div>
           </div>
         )}
       </main>
+
+      {/* EDIT DROP CALENDAR & SETTINGS MODAL */}
+      {editingDrop && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+        >
+          <form
+            onSubmit={handleEditDropSubmit}
+            className="max-h-[90vh] w-full max-w-xl overflow-y-auto space-y-4 rounded-3xl border border-[#F6F1E9]/15 bg-[#2B3529] p-6 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-extrabold text-[#E2B660]">
+                Edit Calendar & Settings — Batch #{String(editingDrop.drop_number).padStart(2, "0")}
+              </h3>
+              <button type="button" onClick={() => setEditingDrop(null)}>
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="text-xs font-semibold">Batch Title</label>
+                <input
+                  type="text"
+                  required
+                  value={editingDrop.title}
+                  onChange={(e) => setEditingDrop({ ...editingDrop, title: e.target.value })}
+                  className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold">Status</label>
+                <select
+                  value={editingDrop.status}
+                  onChange={(e) =>
+                    setEditingDrop({ ...editingDrop, status: e.target.value as DropStatus })
+                  }
+                  className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+                >
+                  <option value="LIVE">LIVE</option>
+                  <option value="WAITLIST">WAITLIST</option>
+                  <option value="SOLD_OUT">SOLD_OUT</option>
+                  <option value="CLOSED">CLOSED</option>
+                  <option value="COMPLETED">COMPLETED</option>
+                  <option value="DRAFT">DRAFT</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="text-xs font-semibold">Order Window Opens (Thu)</label>
+                <input
+                  type="datetime-local"
+                  value={toDatetimeLocal(editingDrop.drop_opens_at)}
+                  onChange={(e) =>
+                    setEditingDrop({
+                      ...editingDrop,
+                      drop_opens_at: fromDatetimeLocal(e.target.value),
+                    })
+                  }
+                  className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold">Order Window Closes (Fri)</label>
+                <input
+                  type="datetime-local"
+                  value={toDatetimeLocal(editingDrop.drop_closes_at)}
+                  onChange={(e) =>
+                    setEditingDrop({
+                      ...editingDrop,
+                      drop_closes_at: fromDatetimeLocal(e.target.value),
+                    })
+                  }
+                  className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="text-xs font-semibold">Saturday Service Start</label>
+                <input
+                  type="datetime-local"
+                  value={toDatetimeLocal(editingDrop.service_date)}
+                  onChange={(e) => {
+                    const iso = fromDatetimeLocal(e.target.value);
+                    setEditingDrop({
+                      ...editingDrop,
+                      service_date: iso,
+                      service_date_label: nextSaturdayLabel(iso),
+                    });
+                  }}
+                  className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold">Display Date Label</label>
+                <input
+                  type="text"
+                  value={editingDrop.service_date_label}
+                  onChange={(e) =>
+                    setEditingDrop({ ...editingDrop, service_date_label: e.target.value })
+                  }
+                  className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold">Pickup Location Label</label>
+              <input
+                type="text"
+                value={editingDrop.pickup_location_label}
+                onChange={(e) =>
+                  setEditingDrop({ ...editingDrop, pickup_location_label: e.target.value })
+                }
+                className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
+              <div>
+                <label className="text-xs font-semibold">Delivery Cap</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={editingDrop.max_delivery_stops}
+                  onChange={(e) =>
+                    setEditingDrop({
+                      ...editingDrop,
+                      max_delivery_stops: Number(e.target.value),
+                    })
+                  }
+                  className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold">Delivery Fee ($)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={editingDrop.flat_delivery_fee}
+                  onChange={(e) =>
+                    setEditingDrop({
+                      ...editingDrop,
+                      flat_delivery_fee: Number(e.target.value),
+                    })
+                  }
+                  className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold">Free Over ($)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={editingDrop.free_delivery_threshold}
+                  onChange={(e) =>
+                    setEditingDrop({
+                      ...editingDrop,
+                      free_delivery_threshold: Number(e.target.value),
+                    })
+                  }
+                  className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setEditingDrop(null)}
+                className="rounded-xl border border-[#F6F1E9]/15 px-4 py-2 text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={busy}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#E2B660] px-5 py-2 text-xs font-bold text-[#1F1D1B]"
+              >
+                <Save className="h-3.5 w-3.5" /> Save Calendar Changes
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* EDIT ORDER MODAL */}
       {editingOrder && (
@@ -1935,161 +2362,80 @@ export function AdminDashboard() {
         >
           <form
             onSubmit={handleEditOrderSubmit}
-            className="w-full max-w-lg space-y-4 rounded-3xl border border-[#F6F1E9]/15 bg-[#2B3529] p-6 text-[#F6F1E9] shadow-2xl"
+            className="w-full max-w-lg space-y-4 rounded-3xl border border-[#F6F1E9]/15 bg-[#2B3529] p-6 shadow-2xl"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-lg font-extrabold text-[#E2B660]">
                 Edit Order {editingOrder.order_number}
               </h3>
-              <button
-                type="button"
-                onClick={() => setEditingOrder(null)}
-                className="text-[#F6F1E9]/65 hover:text-white"
-              >
+              <button type="button" onClick={() => setEditingOrder(null)}>
                 <X className="h-4 w-4" />
               </button>
             </div>
-
             <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label className="text-xs font-semibold">Customer Name</label>
-                <input
-                  type="text"
-                  required
-                  value={editingOrder.customer_name}
-                  onChange={(e) =>
-                    setEditingOrder({ ...editingOrder, customer_name: e.target.value })
-                  }
-                  className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-semibold">Phone</label>
-                <input
-                  type="tel"
-                  required
-                  value={editingOrder.customer_phone}
-                  onChange={(e) =>
-                    setEditingOrder({ ...editingOrder, customer_phone: e.target.value })
-                  }
-                  className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="text-xs font-semibold">Email</label>
-              <input
-                type="email"
-                value={editingOrder.customer_email}
-                onChange={(e) =>
-                  setEditingOrder({ ...editingOrder, customer_email: e.target.value })
-                }
-                className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
-              />
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label className="text-xs font-semibold">Payment Status</label>
-                <select
-                  value={editingOrder.payment_status}
-                  onChange={(e) =>
-                    setEditingOrder({
-                      ...editingOrder,
-                      payment_status: e.target.value as PaymentStatus,
-                    })
-                  }
-                  className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
-                >
-                  {PAYMENT_STATUSES.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="text-xs font-semibold">Kitchen Status</label>
-                <select
-                  value={editingOrder.kitchen_status}
-                  onChange={(e) =>
-                    setEditingOrder({
-                      ...editingOrder,
-                      kitchen_status: e.target.value as KitchenStatus,
-                    })
-                  }
-                  className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
-                >
-                  {KITCHEN_STATUSES.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            {editingOrder.fulfillment_type !== "ZONE_DELIVERY" ? (
-              <div>
-                <label className="text-xs font-semibold">Pickup Window</label>
-                <select
-                  value={editingOrder.pickup_slot_id || ""}
-                  onChange={(e) =>
-                    setEditingOrder({ ...editingOrder, pickup_slot_id: e.target.value })
-                  }
-                  className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
-                >
-                  {data.slots.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ) : (
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div className="sm:col-span-2">
-                  <label className="text-xs font-semibold">Delivery Address</label>
-                  <input
-                    type="text"
-                    value={editingOrder.delivery_address || ""}
-                    onChange={(e) =>
-                      setEditingOrder({
-                        ...editingOrder,
-                        delivery_address: e.target.value,
-                      })
-                    }
-                    className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold">Postal Code</label>
-                  <input
-                    type="text"
-                    value={editingOrder.postal_code || ""}
-                    onChange={(e) =>
-                      setEditingOrder({ ...editingOrder, postal_code: e.target.value })
-                    }
-                    className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm uppercase outline-none"
-                  />
-                </div>
-              </div>
-            )}
-
-            <div>
-              <label className="text-xs font-semibold">Notes</label>
               <input
                 type="text"
-                value={editingOrder.customer_notes || ""}
+                required
+                value={editingOrder.customer_name}
                 onChange={(e) =>
-                  setEditingOrder({ ...editingOrder, customer_notes: e.target.value })
+                  setEditingOrder({ ...editingOrder, customer_name: e.target.value })
                 }
-                className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+                className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+              />
+              <input
+                type="tel"
+                required
+                value={editingOrder.customer_phone}
+                onChange={(e) =>
+                  setEditingOrder({ ...editingOrder, customer_phone: e.target.value })
+                }
+                className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
               />
             </div>
-
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <select
+                value={editingOrder.payment_status}
+                onChange={(e) =>
+                  setEditingOrder({
+                    ...editingOrder,
+                    payment_status: e.target.value as PaymentStatus,
+                  })
+                }
+                className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+              >
+                {PAYMENT_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+              <select
+                value={editingOrder.kitchen_status}
+                onChange={(e) =>
+                  setEditingOrder({
+                    ...editingOrder,
+                    kitchen_status: e.target.value as KitchenStatus,
+                  })
+                }
+                className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+              >
+                {KITCHEN_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <input
+              type="text"
+              placeholder="Notes"
+              value={editingOrder.customer_notes || ""}
+              onChange={(e) =>
+                setEditingOrder({ ...editingOrder, customer_notes: e.target.value })
+              }
+              className="w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+            />
+            <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setEditingOrder(null)}
@@ -2100,10 +2446,9 @@ export function AdminDashboard() {
               <button
                 type="submit"
                 disabled={busy}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#E2B660] px-5 py-2 text-xs font-bold text-[#1F1D1B] hover:bg-[#C9963B]"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#E2B660] px-5 py-2 text-xs font-bold text-[#1F1D1B]"
               >
-                <Save className="h-3.5 w-3.5" />
-                Save Changes
+                <Save className="h-3.5 w-3.5" /> Save Changes
               </button>
             </div>
           </form>

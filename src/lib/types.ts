@@ -64,7 +64,6 @@ export interface MenuItem {
   sort_order: number;
   initial_cap: number;
   sold_qty: number;
-  /** Only protein selection (Beef / Chicken / Beef & Chicken) where applicable — no cluttered customizations */
   protein_choices?: ProteinOption[];
 }
 
@@ -98,6 +97,7 @@ export interface DropConfig {
   flat_delivery_fee: number;
   gst_rate: number;
   active_payment_provider: PaymentProviderId;
+  archived_at?: string;
 }
 
 export interface OrderItem {
@@ -162,7 +162,27 @@ export interface FeedbackEntry {
   received_at: string;
 }
 
+export interface CustomerSummary {
+  email: string;
+  name: string;
+  phone: string;
+  totalOrders: number;
+  lifetimeValue: number;
+  totalProteinGrams: number;
+  lastOrderDate: string;
+  lastDropId: string;
+}
+
+/**
+ * Multi-Week Persistent Store:
+ * - `drops[]` stores EVERY weekly period (past archived weeks, active week, future scheduled weeks)
+ * - `active_drop_id` points to the week currently live/featured on nasims.ca
+ * - `drop` mirrors the active drop for backwards compatibility
+ * - Every Order and PickupSlot belongs to a specific `drop_id` so weekly data is NEVER lost
+ */
 export interface DropStoreSnapshot {
+  active_drop_id: string;
+  drops: DropConfig[];
   drop: DropConfig;
   menu: MenuItem[];
   slots: PickupSlot[];

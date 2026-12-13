@@ -6,9 +6,11 @@ import {
   reserveAndCreateOrder,
   saveStoreAsync,
 } from "@/lib/store";
-import { getStorageMode } from "@/lib/persistence";
+import { getStorageMode, writeWeeklyPeriodArchive } from "@/lib/persistence";
 import { isAdminAuthenticated } from "@/lib/adminAuth";
 import {
+  CustomerSummary,
+  DropConfig,
   DropStatus,
   DropStoreSnapshot,
   FulfillmentType,
@@ -24,17 +26,74 @@ import {
 export const dynamic = "force-dynamic";
 
 function computeAdminSnapshot(store: DropStoreSnapshot) {
-  const paidOrders = store.orders.filter((o) => o.payment_status === "PAID");
-  const grossRevenue = Number(
-    paidOrders.reduce((acc, o) => acc + o.total_paid, 0).toFixed(2)
+  const allPaidOrders = store.orders.filter((o) => o.payment_status === "PAID");
+  const allTimeRevenue = Number(
+    allPaidOrders.reduce((acc, o) => acc + o.total_paid, 0).toFixed(2)
   );
-  const aov =
-    paidOrders.length > 0 ? Number((grossRevenue / paidOrders.length).toFixed(2)) : 0;
+  const allTimeAov =
+    allPaidOrders.length > 0
+      ? Number((allTimeRevenue / allPaidOrders.length).toFixed(2))
+      : 0;
 
+  // Per-week breakdown
+  const periodStats: Record<
+    string,
+    { orderCount: number; paidCount: number; revenue: number; aov: number; proteinKg: number }
+  > = {};
+
+  for (const d of store.drops) {
+    const dropOrders = store.orders.filter((o) => o.drop_id === d.id);
+    const paid = dropOrders.filter((o) => o.payment_status === "PAID");
+    const rev = Number(paid.reduce((s, o) => s + o.total_paid, 0).toFixed(2));
+    periodStats[d.id] = {
+      orderCount: dropOrders.length,
+      paidCount: paid.length,
+      revenue: rev,
+      aov: paid.length > 0 ? Number((rev / paid.length).toFixed(2)) : 0,
+      proteinKg: Number(
+        (paid.reduce((s, o) => s + o.total_protein_grams, 0) / 1000).toFixed(2)
+      ),
+    };
+  }
+
+  // Auto-compiled Customer CRM across ALL weekly drops
+  const customerMap = new Map<string, CustomerSummary>();
+  for (const o of store.orders) {
+    const key = (o.customer_email || o.customer_phone).toLowerCase();
+    const existing = customerMap.get(key);
+    const addVal = o.payment_status === "PAID" ? o.total_paid : 0;
+    const addProt = o.payment_status === "PAID" ? o.total_protein_grams : 0;
+    if (existing) {
+      existing.totalOrders += 1;
+      existing.lifetimeValue = Number((existing.lifetimeValue + addVal).toFixed(2));
+      existing.totalProteinGrams += addProt;
+      if (o.created_at > existing.lastOrderDate) {
+        existing.lastOrderDate = o.created_at;
+        existing.lastDropId = o.drop_id;
+      }
+    } else {
+      customerMap.set(key, {
+        email: o.customer_email,
+        name: o.customer_name,
+        phone: o.customer_phone,
+        totalOrders: 1,
+        lifetimeValue: Number(addVal.toFixed(2)),
+        totalProteinGrams: addProt,
+        lastOrderDate: o.created_at,
+        lastDropId: o.drop_id,
+      });
+    }
+  }
+  const customers = Array.from(customerMap.values()).sort(
+    (a, b) => b.lifetimeValue - a.lifetimeValue
+  );
+
+  // Prep totals for active drop (client can also filter by selected period!)
+  const activePaid = allPaidOrders.filter((o) => o.drop_id === store.active_drop_id);
   const prepTotals: Record<string, number> = {};
   const packagingCounts: Record<string, number> = {};
 
-  for (const order of paidOrders) {
+  for (const order of activePaid) {
     for (const item of order.items) {
       const sku = store.menu.find((m) => m.sku === item.sku);
       if (!sku) continue;
@@ -51,20 +110,26 @@ function computeAdminSnapshot(store: DropStoreSnapshot) {
 
   return {
     storageMode: getStorageMode(),
+    active_drop_id: store.active_drop_id,
+    drops: [...store.drops].sort(
+      (a, b) => new Date(b.service_date).getTime() - new Date(a.service_date).getTime()
+    ),
     drop: store.drop,
     menu: [...store.menu].sort((a, b) => a.sort_order - b.sort_order),
     slots: store.slots,
     orders: store.orders,
     waitlist: store.waitlist,
     feedback: store.feedback,
+    customers,
+    periodStats,
     telemetry: {
-      grossRevenue,
-      aov,
+      grossRevenue: allTimeRevenue,
+      aov: allTimeAov,
       aovTarget: 55,
-      paidOrderCount: paidOrders.length,
+      paidOrderCount: allPaidOrders.length,
       totalOrderCount: store.orders.length,
       totalProteinKg: Number(
-        (paidOrders.reduce((acc, o) => acc + o.total_protein_grams, 0) / 1000).toFixed(2)
+        (allPaidOrders.reduce((acc, o) => acc + o.total_protein_grams, 0) / 1000).toFixed(2)
       ),
       remainingMainBoxes: store.menu
         .filter((m) => m.category === "MAIN_BOX" && m.is_active)
@@ -73,6 +138,77 @@ function computeAdminSnapshot(store: DropStoreSnapshot) {
     prepTotals,
     packagingCounts,
   };
+}
+
+function buildDefaultSlotsForDrop(dropId: string): PickupSlot[] {
+  return [
+    {
+      id: `slot-${dropId}-1230`,
+      drop_id: dropId,
+      tier: "KITCHEN_PICKUP",
+      label: "12:30 PM – 1:15 PM",
+      window_start: "12:30",
+      window_end: "13:15",
+      max_capacity: 10,
+      booked_count: 0,
+      is_hidden: false,
+    },
+    {
+      id: `slot-${dropId}-1315`,
+      drop_id: dropId,
+      tier: "KITCHEN_PICKUP",
+      label: "1:15 PM – 2:00 PM",
+      window_start: "13:15",
+      window_end: "14:00",
+      max_capacity: 10,
+      booked_count: 0,
+      is_hidden: false,
+    },
+    {
+      id: `slot-${dropId}-1400`,
+      drop_id: dropId,
+      tier: "KITCHEN_PICKUP",
+      label: "2:00 PM – 2:45 PM",
+      window_start: "14:00",
+      window_end: "14:45",
+      max_capacity: 10,
+      booked_count: 0,
+      is_hidden: false,
+    },
+    {
+      id: `slot-${dropId}-1445`,
+      drop_id: dropId,
+      tier: "KITCHEN_PICKUP",
+      label: "2:45 PM – 3:30 PM",
+      window_start: "14:45",
+      window_end: "15:30",
+      max_capacity: 10,
+      booked_count: 0,
+      is_hidden: false,
+    },
+    {
+      id: `slot-${dropId}-1530`,
+      drop_id: dropId,
+      tier: "KITCHEN_PICKUP",
+      label: "3:30 PM – 4:15 PM",
+      window_start: "15:30",
+      window_end: "16:15",
+      max_capacity: 10,
+      booked_count: 0,
+      is_hidden: false,
+    },
+    {
+      id: `slot-${dropId}-vip`,
+      drop_id: dropId,
+      tier: "VIP_NW_EXPRESS",
+      label: "1:00 PM – 3:00 PM (NW Express)",
+      window_start: "13:00",
+      window_end: "15:00",
+      max_capacity: 5,
+      booked_count: 0,
+      is_hidden: false,
+    },
+  ];
 }
 
 export async function GET() {
@@ -93,59 +229,169 @@ export async function POST(req: NextRequest) {
     const store = await getStoreAsync();
 
     switch (body.action) {
-      /* ---------------- DROP SETTINGS ---------------- */
-      case "SET_DROP_STATUS": {
-        store.drop.status = body.status as DropStatus;
+      /* ---------------- MULTI-WEEK CALENDAR & DROPS ---------------- */
+      case "CREATE_DROP_PERIOD": {
+        const d = body.drop || {};
+        const nextNum =
+          store.drops.reduce((m, dr) => Math.max(m, dr.drop_number || 0), 0) + 1;
+        const dropId = `drop-${String(nextNum).padStart(2, "0")}-${Date.now().toString(36).slice(-3)}`;
+
+        const newDrop: DropConfig = {
+          id: dropId,
+          title: String(d.title || `Batch #${String(nextNum).padStart(2, "0")} — Saturday Afternoon Drop`).trim(),
+          drop_number: nextNum,
+          status: (d.status || "WAITLIST") as DropStatus,
+          drop_opens_at: String(d.drop_opens_at || new Date().toISOString()),
+          drop_closes_at: String(d.drop_closes_at || new Date(Date.now() + 86400000).toISOString()),
+          service_date: String(d.service_date || new Date(Date.now() + 172800000).toISOString()),
+          service_date_label: String(d.service_date_label || "Saturday").trim(),
+          pickup_location_label: String(
+            d.pickup_location_label || store.drop.pickup_location_label
+          ).trim(),
+          weekly_box_cap: Math.max(1, Number(d.weekly_box_cap || 60)),
+          max_delivery_stops: Math.max(0, Number(d.max_delivery_stops ?? 15)),
+          booked_delivery_stops: 0,
+          max_vip_home_cars: Math.min(5, Math.max(1, Number(d.max_vip_home_cars || 5))),
+          free_delivery_threshold: Math.max(0, Number(d.free_delivery_threshold ?? 75)),
+          flat_delivery_fee: Math.max(0, Number(d.flat_delivery_fee ?? 7)),
+          gst_rate: 0.05,
+          active_payment_provider: store.drop.active_payment_provider || "SQUARE",
+        };
+
+        store.drops.push(newDrop);
+        store.slots.push(...buildDefaultSlotsForDrop(dropId));
+
+        if (d.make_active) {
+          store.active_drop_id = dropId;
+          store.drop = newDrop;
+          store.menu.forEach((m) => {
+            m.sold_qty = 0;
+          });
+        }
         await saveStoreAsync(store);
         break;
       }
-      case "UPDATE_DROP_CONFIG": {
+
+      case "UPDATE_DROP_PERIOD": {
         const d = body.drop || {};
-        if (typeof d.title === "string" && d.title.trim()) store.drop.title = d.title.trim();
-        if (typeof d.status === "string") store.drop.status = d.status as DropStatus;
-        if (typeof d.service_date_label === "string" && d.service_date_label.trim()) {
-          store.drop.service_date_label = d.service_date_label.trim();
+        const target = store.drops.find((dr) => dr.id === (d.id || store.active_drop_id));
+        if (!target) {
+          return NextResponse.json({ error: "Drop period not found." }, { status: 404 });
         }
-        if (typeof d.pickup_location_label === "string" && d.pickup_location_label.trim()) {
-          store.drop.pickup_location_label = d.pickup_location_label.trim();
-        }
+        if (typeof d.title === "string" && d.title.trim()) target.title = d.title.trim();
+        if (typeof d.status === "string") target.status = d.status as DropStatus;
         if (typeof d.drop_opens_at === "string" && d.drop_opens_at) {
-          store.drop.drop_opens_at = d.drop_opens_at;
+          target.drop_opens_at = d.drop_opens_at;
         }
         if (typeof d.drop_closes_at === "string" && d.drop_closes_at) {
-          store.drop.drop_closes_at = d.drop_closes_at;
+          target.drop_closes_at = d.drop_closes_at;
+        }
+        if (typeof d.service_date === "string" && d.service_date) {
+          target.service_date = d.service_date;
+        }
+        if (typeof d.service_date_label === "string" && d.service_date_label.trim()) {
+          target.service_date_label = d.service_date_label.trim();
+        }
+        if (typeof d.pickup_location_label === "string" && d.pickup_location_label.trim()) {
+          target.pickup_location_label = d.pickup_location_label.trim();
         }
         if (typeof d.weekly_box_cap === "number" && d.weekly_box_cap > 0) {
-          store.drop.weekly_box_cap = d.weekly_box_cap;
+          target.weekly_box_cap = d.weekly_box_cap;
         }
         if (typeof d.max_delivery_stops === "number" && d.max_delivery_stops >= 0) {
-          store.drop.max_delivery_stops = d.max_delivery_stops;
+          target.max_delivery_stops = d.max_delivery_stops;
         }
         if (typeof d.free_delivery_threshold === "number" && d.free_delivery_threshold >= 0) {
-          store.drop.free_delivery_threshold = d.free_delivery_threshold;
+          target.free_delivery_threshold = d.free_delivery_threshold;
         }
         if (typeof d.flat_delivery_fee === "number" && d.flat_delivery_fee >= 0) {
-          store.drop.flat_delivery_fee = d.flat_delivery_fee;
+          target.flat_delivery_fee = d.flat_delivery_fee;
         }
         if (typeof d.active_payment_provider === "string") {
-          store.drop.active_payment_provider = d.active_payment_provider as PaymentProviderId;
+          target.active_payment_provider = d.active_payment_provider as PaymentProviderId;
+        }
+        if (target.id === store.active_drop_id) {
+          store.drop = target;
         }
         await saveStoreAsync(store);
         break;
       }
-      case "CLONE_NEXT_DROP": {
-        store.drop.drop_number += 1;
-        store.drop.title = `Batch #0${store.drop.drop_number} — Saturday Afternoon Drop`;
-        store.drop.status = "WAITLIST";
-        store.drop.booked_delivery_stops = 0;
+
+      case "SET_ACTIVE_DROP": {
+        const target = store.drops.find((dr) => dr.id === body.dropId);
+        if (!target) {
+          return NextResponse.json({ error: "Drop period not found." }, { status: 404 });
+        }
+        store.active_drop_id = target.id;
+        store.drop = target;
+
+        // Ensure slots exist for this drop
+        if (!store.slots.some((s) => s.drop_id === target.id)) {
+          store.slots.push(...buildDefaultSlotsForDrop(target.id));
+        }
+
+        // Recalculate sold_qty for menu items strictly from this drop's orders
+        const dropOrders = store.orders.filter(
+          (o) => o.drop_id === target.id && o.payment_status !== "REFUNDED"
+        );
         store.menu.forEach((m) => {
-          m.sold_qty = 0;
-        });
-        store.slots.forEach((s) => {
-          s.booked_count = 0;
-          s.is_hidden = false;
+          m.sold_qty = dropOrders.reduce(
+            (sum, ord) =>
+              sum +
+              ord.items
+                .filter((it) => it.sku === m.sku)
+                .reduce((s, it) => s + it.quantity, 0),
+            0
+          );
         });
         await saveStoreAsync(store);
+        break;
+      }
+
+      case "ARCHIVE_DROP_PERIOD": {
+        const target = store.drops.find((dr) => dr.id === (body.dropId || store.active_drop_id));
+        if (!target) {
+          return NextResponse.json({ error: "Drop period not found." }, { status: 404 });
+        }
+        target.status = "COMPLETED";
+        target.archived_at = new Date().toISOString();
+        const dropOrders = store.orders.filter((o) => o.drop_id === target.id);
+        await writeWeeklyPeriodArchive(target, dropOrders);
+        await saveStoreAsync(store);
+        break;
+      }
+
+      case "DELETE_DROP_PERIOD": {
+        if (store.drops.length <= 1) {
+          return NextResponse.json(
+            { error: "Cannot delete the only drop period." },
+            { status: 400 }
+          );
+        }
+        const hasOrders = store.orders.some((o) => o.drop_id === body.dropId);
+        if (hasOrders) {
+          return NextResponse.json(
+            { error: "Cannot delete a week that already has orders. Archive it instead to preserve accounting history." },
+            { status: 409 }
+          );
+        }
+        store.drops = store.drops.filter((dr) => dr.id !== body.dropId);
+        store.slots = store.slots.filter((sl) => sl.drop_id !== body.dropId);
+        if (store.active_drop_id === body.dropId) {
+          store.active_drop_id = store.drops[0].id;
+          store.drop = store.drops[0];
+        }
+        await saveStoreAsync(store);
+        break;
+      }
+
+      case "SET_DROP_STATUS": {
+        const target = store.drops.find((dr) => dr.id === (body.dropId || store.active_drop_id));
+        if (target) {
+          target.status = body.status as DropStatus;
+          if (target.id === store.active_drop_id) store.drop = target;
+          await saveStoreAsync(store);
+        }
         break;
       }
 
@@ -153,11 +399,15 @@ export async function POST(req: NextRequest) {
       case "CREATE_SLOT": {
         const s = body.slot || {};
         if (!s.label || !s.max_capacity) {
-          return NextResponse.json({ error: "Slot label and max capacity are required." }, { status: 400 });
+          return NextResponse.json(
+            { error: "Slot label and max capacity are required." },
+            { status: 400 }
+          );
         }
+        const dropId = String(s.drop_id || store.active_drop_id);
         const newSlot: PickupSlot = {
           id: `slot-${Date.now().toString(36)}`,
-          drop_id: store.drop.id,
+          drop_id: dropId,
           tier: s.tier === "VIP_NW_EXPRESS" ? "VIP_NW_EXPRESS" : "KITCHEN_PICKUP",
           label: String(s.label).trim(),
           window_start: String(s.window_start || "12:30"),
@@ -264,9 +514,7 @@ export async function POST(req: NextRequest) {
         if (["MAIN_BOX", "ADD_ON", "DESSERT"].includes(m.category)) {
           target.category = m.category as MenuCategory;
         }
-        if (typeof m.base_price === "number" && m.base_price > 0) {
-          target.base_price = m.base_price;
-        }
+        if (typeof m.base_price === "number" && m.base_price > 0) target.base_price = m.base_price;
         if (typeof m.protein_grams === "number" && m.protein_grams >= 0) {
           target.protein_grams = m.protein_grams;
         }
@@ -281,9 +529,7 @@ export async function POST(req: NextRequest) {
         if (typeof m.initial_cap === "number" && m.initial_cap >= 0) {
           target.initial_cap = m.initial_cap;
         }
-        if (typeof m.sold_qty === "number" && m.sold_qty >= 0) {
-          target.sold_qty = m.sold_qty;
-        }
+        if (typeof m.sold_qty === "number" && m.sold_qty >= 0) target.sold_qty = m.sold_qty;
         if (typeof m.vessel_label === "string" && m.vessel_label.trim()) {
           target.vessel_label = m.vessel_label.trim();
         }
@@ -390,16 +636,15 @@ export async function POST(req: NextRequest) {
       case "DELETE_ORDER": {
         const existing = store.orders.find((ord) => ord.id === body.orderId);
         if (existing) {
-          // Restore stock & slot count when deleting an order
           for (const item of existing.items) {
             const sku = store.menu.find((m) => m.sku === item.sku);
-            if (sku) sku.sold_qty = Math.max(0, sku.sold_qty - item.quantity);
+            if (sku && existing.drop_id === store.active_drop_id) {
+              sku.sold_qty = Math.max(0, sku.sold_qty - item.quantity);
+            }
           }
           if (existing.fulfillment_type === "ZONE_DELIVERY") {
-            store.drop.booked_delivery_stops = Math.max(
-              0,
-              store.drop.booked_delivery_stops - 1
-            );
+            const d = store.drops.find((dr) => dr.id === existing.drop_id);
+            if (d) d.booked_delivery_stops = Math.max(0, d.booked_delivery_stops - 1);
           } else if (existing.pickup_slot_id) {
             const slot = store.slots.find((s) => s.id === existing.pickup_slot_id);
             if (slot) {
@@ -446,25 +691,11 @@ export async function POST(req: NextRequest) {
         await saveStoreAsync(store);
         break;
       }
-      case "SEND_WAITLIST_BLAST": {
-        const now = new Date().toISOString();
-        store.waitlist.forEach((w) => {
-          if (w.status === "ACTIVE") w.last_notified_at = now;
-        });
-        await saveStoreAsync(store);
-        break;
-      }
 
       /* ---------------- BACKUP RESTORE ---------------- */
       case "IMPORT_BACKUP": {
         const snap = body.snapshot as DropStoreSnapshot;
-        if (
-          !snap ||
-          !snap.drop ||
-          !Array.isArray(snap.menu) ||
-          !Array.isArray(snap.orders) ||
-          !Array.isArray(snap.slots)
-        ) {
+        if (!snap || !Array.isArray(snap.menu) || !Array.isArray(snap.orders)) {
           return NextResponse.json(
             { error: "Invalid backup JSON structure." },
             { status: 400 }
