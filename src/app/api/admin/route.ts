@@ -4,6 +4,7 @@ import {
   markCurbsideArrivedByPhone,
   updateOrderKitchenStatus,
 } from "@/lib/store";
+import { isAdminAuthenticated } from "@/lib/adminAuth";
 import { DropStatus, KitchenStatus, PaymentProviderId } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +18,6 @@ function computeAdminSnapshot() {
   const aov =
     paidOrders.length > 0 ? Number((grossRevenue / paidOrders.length).toFixed(2)) : 0;
 
-  // Aggregate raw kitchen prep weights & packaging pick-list from all PAID orders
   const prepTotals: Record<string, number> = {};
   const packagingCounts: Record<string, number> = {};
 
@@ -28,7 +28,10 @@ function computeAdminSnapshot() {
       packagingCounts[sku.vessel_label] =
         (packagingCounts[sku.vessel_label] || 0) + item.quantity;
       for (const [ingredient, weight] of Object.entries(sku.prep_weights_grams)) {
-        prepTotals[ingredient] = (prepTotals[ingredient] || 0) + weight * item.quantity;
+        const key = item.protein_choice
+          ? `${ingredient} [${item.protein_choice}]`
+          : ingredient;
+        prepTotals[key] = (prepTotals[key] || 0) + weight * item.quantity;
       }
     }
   }
@@ -58,23 +61,29 @@ function computeAdminSnapshot() {
 }
 
 export async function GET() {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   return NextResponse.json(computeAdminSnapshot());
 }
 
 export async function POST(req: NextRequest) {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   try {
     const body = await req.json();
     const store = getStore();
 
     switch (body.action) {
       case "SET_DROP_STATUS": {
-        const nextStatus = body.status as DropStatus;
-        store.drop.status = nextStatus;
+        store.drop.status = body.status as DropStatus;
         break;
       }
       case "CLONE_NEXT_DROP": {
         store.drop.drop_number += 1;
-        store.drop.title = `Drop #0${store.drop.drop_number} — Scheduled Next Week`;
+        store.drop.title = `Batch #0${store.drop.drop_number} — Scheduled Next Week`;
         store.drop.status = "WAITLIST";
         store.drop.booked_delivery_stops = 0;
         store.menu.forEach((m) => {

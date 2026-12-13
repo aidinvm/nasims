@@ -3,8 +3,8 @@ import { markCurbsideArrivedByPhone } from "@/lib/store";
 
 /**
  * Twilio Inbound SMS Webhook:
- * Parses "HERE" texts from curbside customers and highlights their bag card
- * in bright Saffron Gold on /admin (Logistics tab).
+ * Parses "HERE" texts from pickup customers and highlights their bag card
+ * in bright Saffron Gold on the operator dashboard.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
     }
 
     return new NextResponse(
-      `<?xml version="1.0" encoding="UTF-8"?><Response><Message>Thanks for texting Nasim's! Text HERE when you pull into the commissary lot.</Message></Response>`,
+      `<?xml version="1.0" encoding="UTF-8"?><Response><Message>Thanks for texting Nasim's! Text HERE when you pull up for Saturday afternoon pickup.</Message></Response>`,
       { headers: { "Content-Type": "text/xml" } }
     );
   } catch {

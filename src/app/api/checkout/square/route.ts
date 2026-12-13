@@ -48,7 +48,6 @@ export async function POST(req: NextRequest) {
     const store = getStore();
     const squareCfg = getSquareConfig();
 
-    // If Square Canada credentials are configured in Vercel env vars, create a live Square Checkout Payment Link
     if (squareCfg.isConfigured) {
       const origin = req.nextUrl.origin || "https://nasims.ca";
       const linkResult = await createSquarePaymentLink({
@@ -56,10 +55,9 @@ export async function POST(req: NextRequest) {
         customerEmail: result.order.customer_email,
         customerPhone: result.order.customer_phone,
         lineItems: result.order.items.map((oi) => ({
-          name: oi.name,
+          name: oi.protein_choice ? `${oi.name} (${oi.protein_choice})` : oi.name,
           quantity: oi.quantity,
           unitPriceCad: oi.unit_price,
-          note: Object.values(oi.selected_modifiers).join(" • "),
         })),
         deliveryFeeCad: result.order.delivery_fee,
         gstAmountCad: result.order.gst_amount,
@@ -80,7 +78,6 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Otherwise complete in Square Preview mode with instant branded receipt & reheating guide
     const reheatingGuides = result.order.items
       .map((oi) => {
         const sku = store.menu.find((m) => m.sku === oi.sku);
@@ -95,7 +92,7 @@ export async function POST(req: NextRequest) {
         mode: "SQUARE_PREVIEW",
         order: result.order,
         reheatingGuides,
-        commissaryAddress: store.drop.commissary_address,
+        pickupLocationLabel: store.drop.pickup_location_label,
         serviceDateLabel: store.drop.service_date_label,
       },
       { status: 201 }

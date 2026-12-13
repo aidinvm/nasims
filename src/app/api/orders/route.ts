@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getStore, reserveAndCreateOrder } from "@/lib/store";
+import { isAdminAuthenticated } from "@/lib/adminAuth";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   const store = getStore();
   return NextResponse.json({ orders: store.orders });
 }
@@ -64,7 +68,7 @@ export async function POST(req: NextRequest) {
       {
         order: result.order,
         reheatingGuides,
-        commissaryAddress: store.drop.commissary_address,
+        pickupLocationLabel: store.drop.pickup_location_label,
         serviceDateLabel: store.drop.service_date_label,
       },
       { status: 201 }

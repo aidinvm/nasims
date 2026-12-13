@@ -4,18 +4,20 @@ import { addWaitlistSubscriber, getStore } from "@/lib/store";
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
+    const firstName = String(body.first_name || "").trim();
     const phone = String(body.phone || "").trim();
     const email = String(body.email || "").trim();
     const zone = String(body.preferred_zone || "NW").trim();
 
-    if (!email && !phone) {
+    if (!phone && !email) {
       return NextResponse.json(
-        { error: "Enter a mobile number or email to join the Thursday Noon Drop List." },
+        { error: "Please enter your mobile number or email for Thursday 11:45 AM VIP early access." },
         { status: 400 }
       );
     }
 
     const subscriber = addWaitlistSubscriber({
+      first_name: firstName || undefined,
       phone_e164: phone || "+14030000000",
       email: email || "vip@nasims.ca",
       preferred_zone: zone,
@@ -25,8 +27,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         subscriber,
+        vipNumber: subscriber.vip_number,
         totalWaitlist: store.waitlist.filter((w) => w.status === "ACTIVE").length,
-        message: "You're on the Thursday 12:00 PM MST VIP Drop List.",
+        message: `You're locked in as VIP #${subscriber.vip_number}. Watch for your 15-minute early-access link Thursday at 11:45 AM MST.`,
       },
       { status: 201 }
     );

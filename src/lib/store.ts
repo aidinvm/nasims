@@ -12,18 +12,25 @@ import {
   WaitlistSubscriber,
 } from "./types";
 
+/**
+ * Tight 24-Hour Weekly Batch Window:
+ * Opens Thursday 12:00 PM MST -> Closes Friday 12:00 PM MST (or when 60 boxes sell out).
+ * VIP Waitlist members receive early-access SMS at Thursday 11:45 AM MST.
+ * Earliest Saturday pickup starts at 12:30 PM (Saturday Afternoon).
+ */
 const initialDrop: DropConfig = {
   id: "drop-01",
-  title: "Drop #01 — Winter Hearth Launch",
+  title: "Batch #01 — Saturday Afternoon Drop",
   drop_number: 1,
   status: "LIVE",
   drop_opens_at: "2026-12-17T19:00:00Z", // Thu 12:00 PM MST
-  drop_closes_at: "2026-12-19T03:00:00Z", // Fri 8:00 PM MST
-  service_date: "2026-12-19T23:45:00Z", // Sat Dec 19
+  drop_closes_at: "2026-12-18T19:00:00Z", // Fri 12:00 PM MST (tight 24-hour window!)
+  service_date: "2026-12-19T19:30:00Z", // Sat Dec 19, 12:30 PM MST
   service_date_label: "Saturday, Dec 19",
-  commissary_address: "Calgary Commercial Commissary • 16 Ave & Centre St N",
+  pickup_location_label: "Permitted Calgary Kitchen • 16 Ave & Centre St N",
+  weekly_box_cap: 60,
   max_delivery_stops: 15,
-  booked_delivery_stops: 6,
+  booked_delivery_stops: 9,
   max_vip_home_cars: 5,
   free_delivery_threshold: 75,
   flat_delivery_fee: 7,
@@ -39,7 +46,7 @@ const initialMenu: MenuItem[] = [
     slug: "nasims-steak-frites",
     tagline: "Live-Fire AAA Alberta Sirloin",
     description:
-      "350g AAA Alberta Sirloin seared medium-rare over live charcoal, deck-oven rosemary Yukon potato batons, charred broccolini, and bright house chimichurri.",
+      "350g AAA Alberta Sirloin seared over live charcoal, rosemary Yukon potato batons, charred broccolini, and fresh house chimichurri.",
     category: "MAIN_BOX",
     base_price: 38,
     protein_grams: 95,
@@ -48,7 +55,7 @@ const initialMenu: MenuItem[] = [
     fat_grams: 46,
     servings_per_box: 2,
     vessel_type: "VENTED_CLAMSHELL",
-    vessel_label: "Vented Black Clamshell",
+    vessel_label: "Vented Heat-Retaining Box",
     prep_weights_grams: {
       "AAA Alberta Sirloin (g)": 350,
       "Yukon Potato Batons (g)": 280,
@@ -56,33 +63,21 @@ const initialMenu: MenuItem[] = [
       "Chimichurri Cup (2 oz)": 1,
     },
     reheating_instructions:
-      "Air fryer or 425°F oven: crisp rosemary frites for 4 min. Warm sliced sirloin gently on residual heat for 90 sec so it stays rosy medium-rare. Spoon chimichurri on top.",
+      "Crisp rosemary potatoes in an air fryer or 425°F oven for 4 min. Warm sliced sirloin gently for 60–90 sec and spoon chimichurri on top.",
     image_url: "/images/nsm-01-steak-frites.jpg",
     is_active: true,
     sort_order: 1,
-    initial_cap: 18,
-    sold_qty: 12,
-    modifiers: [
-      {
-        id: "sear_temp",
-        label: "Steak Sear Temperature",
-        required: true,
-        options: [
-          { id: "med-rare", label: "Medium-Rare (Chef Recommended)", priceDelta: 0 },
-          { id: "medium", label: "Medium", priceDelta: 0 },
-        ],
-      },
-    ],
-    recommended_upsell_sku: "NSM-07",
+    initial_cap: 14,
+    sold_qty: 10,
   },
   {
     id: "item-nsm-02",
     sku: "NSM-02",
-    name: "No-Stick Kabab Protein Bowl",
-    slug: "no-stick-kabab-protein-bowl",
-    tagline: "Charred Koobideh, Saffron Joojeh & Tahdig",
+    name: "Charred Kabab Protein Bowl",
+    slug: "charred-kabab-protein-bowl",
+    tagline: "Lean Koobideh, Saffron Chicken & Crispy Tahdig",
     description:
-      "360g lean 90/10 sirloin koobideh & saffron-marinated joojeh chicken over steamed basmati crowned with crispy golden saffron tahdig, charred cherry tomatoes, and sumac onions.",
+      "360g flame-grilled lean 90/10 sirloin koobideh and/or saffron joojeh chicken over steamed basmati topped with golden saffron tahdig, blistered tomatoes, and sumac onions.",
     category: "MAIN_BOX",
     base_price: 31,
     protein_grams: 105,
@@ -93,39 +88,26 @@ const initialMenu: MenuItem[] = [
     vessel_type: "KRAFT_24OZ",
     vessel_label: "24 oz Wide Kraft Bowl",
     prep_weights_grams: {
-      "Ground 90/10 Sirloin Koobideh (g)": 180,
-      "Saffron Joojeh Chicken (g)": 180,
+      "Kabab Protein (g)": 360,
       "Saffron Basmati & Tahdig (g)": 260,
     },
     reheating_instructions:
-      "Lift the crispy tahdig wedge aside before warming the bowl (covered) for 2 min, then set the crisp tahdig back on top with sumac and fresh lemon.",
+      "Lift the crispy tahdig aside before warming the bowl covered for 2 min, then set the crisp tahdig back on top with sumac and fresh lemon.",
     image_url: "/images/nsm-02-kabab-bowl.jpg",
     is_active: true,
     sort_order: 2,
-    initial_cap: 22,
-    sold_qty: 15,
-    modifiers: [
-      {
-        id: "protein_split",
-        label: "Skewer Mix",
-        required: true,
-        options: [
-          { id: "combo", label: "50/50 Koobideh & Saffron Joojeh", priceDelta: 0 },
-          { id: "all-koobideh", label: "All Lean Sirloin Koobideh", priceDelta: 0 },
-          { id: "all-joojeh", label: "All Saffron Joojeh Chicken", priceDelta: 0 },
-        ],
-      },
-    ],
-    recommended_upsell_sku: "NSM-08",
+    initial_cap: 14,
+    sold_qty: 11,
+    protein_choices: ["Beef & Chicken", "Beef", "Chicken"],
   },
   {
     id: "item-nsm-03",
     sku: "NSM-03",
-    name: "Sourdough Square Pan Pie",
-    slug: "sourdough-square-pan-pie",
-    tagline: "48-Hr Fermented Crust & Whipped Ricotta",
+    name: "Hearth-Baked Square Pan Pie",
+    slug: "hearth-baked-square-pan-pie",
+    tagline: '10"×14" Crisp Pan Crust & Whipped Ricotta',
     description:
-      '10"×14" blistered 48-hour sourdough pan crust with caramelized frico edges, 250g char-grilled steak & chicken, high-protein whipped ricotta dollops, San Marzano sauce, and chili honey.',
+      '10"×14" golden-edge hearth-baked square pan pie loaded with 250g char-grilled protein, high-protein whipped ricotta dollops, San Marzano tomato sauce, and fresh basil.',
     category: "MAIN_BOX",
     base_price: 39,
     protein_grams: 115,
@@ -136,39 +118,27 @@ const initialMenu: MenuItem[] = [
     vessel_type: "SQUARE_BOX",
     vessel_label: "Matte Square Pizza Box",
     prep_weights_grams: {
-      "Par-Baked 10x14 Sourdough Pan": 1,
-      "Char-Grilled Meat Topping (g)": 250,
+      "Par-Baked 10x14 Square Pan Crust": 1,
+      "Char-Grilled Protein Topping (g)": 250,
       "Whipped High-Protein Ricotta (g)": 120,
     },
     reheating_instructions:
-      "Slide squares directly onto a 450°F oven rack (or cast-iron skillet) for 4–5 minutes until the bottom crust snaps crisp and the edges sizzle.",
+      "Slide squares directly onto a 450°F oven rack or hot skillet for 4–5 minutes until the bottom snaps crisp and the edges sizzle.",
     image_url: "/images/nsm-03-sourdough-pie.jpg",
     is_active: true,
     sort_order: 3,
-    initial_cap: 16,
-    sold_qty: 12,
-    modifiers: [
-      {
-        id: "spice_level",
-        label: "Chili-Honey Finish",
-        required: true,
-        options: [
-          { id: "classic", label: "Warm Chili-Honey Drizzle", priceDelta: 0 },
-          { id: "extra-hot", label: "Extra Calabrian Chili Heat", priceDelta: 0 },
-          { id: "no-heat", label: "No Chili (Herb Olive Oil)", priceDelta: 0 },
-        ],
-      },
-    ],
-    recommended_upsell_sku: "NSM-06",
+    initial_cap: 12,
+    sold_qty: 9,
+    protein_choices: ["Beef & Chicken", "Beef", "Chicken"],
   },
   {
     id: "item-nsm-04",
     sku: "NSM-04",
     name: "Al Forno Protein Pasta Tray",
     slug: "al-forno-protein-pasta-tray",
-    tagline: "2.2 lb Deck-Baked High-Protein Rigatoni",
+    tagline: "2.2 lb Oven-Baked High-Protein Rigatoni",
     description:
-      "2.2 lb high-protein rigatoni baked in roasted tomato-cottage-ricotta cream, loaded with 280g charred chicken & lean beef, fresh basil, and blistered golden mozzarella.",
+      "2.2 lb high-protein rigatoni baked in roasted tomato-ricotta cream, stacked with 280g flame-charred protein, fresh basil, and bubbling golden mozzarella.",
     category: "MAIN_BOX",
     base_price: 34,
     protein_grams: 110,
@@ -177,40 +147,29 @@ const initialMenu: MenuItem[] = [
     fat_grams: 38,
     servings_per_box: 2,
     vessel_type: "FOIL_TRAY",
-    vessel_label: "Foil Pan + Kraft Sleeve",
+    vessel_label: "Oven-Safe Foil Pan",
     prep_weights_grams: {
       "Foil Pasta Tray (2.2 lb)": 1,
-      "Charred Chicken & Beef (g)": 280,
+      "Charred Protein (g)": 280,
       "Whipped Ricotta-Tomato Base (g)": 300,
     },
     reheating_instructions:
-      "Remove kraft sleeve. Bake directly in the foil pan at 400°F for 10–12 minutes (lid off for the last 3 minutes) until bubbling at the edges.",
+      "Remove lid and bake directly in the foil pan at 400°F for 10 minutes until bubbling hot at the edges.",
     image_url: "/images/nsm-04-pasta-tray.jpg",
     is_active: true,
     sort_order: 4,
-    initial_cap: 16,
-    sold_qty: 9,
-    modifiers: [
-      {
-        id: "pasta_protein",
-        label: "Protein Selection",
-        required: true,
-        options: [
-          { id: "mixed", label: "Charred Chicken & Lean Beef", priceDelta: 0 },
-          { id: "chicken-only", label: "All Charred Chicken", priceDelta: 0 },
-        ],
-      },
-    ],
-    recommended_upsell_sku: "NSM-07",
+    initial_cap: 10,
+    sold_qty: 7,
+    protein_choices: ["Beef & Chicken", "Beef", "Chicken"],
   },
   {
     id: "item-nsm-05",
     sku: "NSM-05",
     name: "Lean Philly Roast Beef Melt",
     slug: "lean-philly-roast-beef-melt",
-    tagline: '12" Twin-Cut Artisan Sourdough Loaf',
+    tagline: '12" Twin-Cut Hearth-Baked Loaf',
     description:
-      '12" crusty twin-cut sourdough loaf stacked with 320g thinly shaved lean eye-of-round roast beef, jammy caramelized onions, melted aged provolone, and warm rosemary jus.',
+      '12" crusty twin-cut hearth-baked loaf stacked with 320g thinly shaved lean eye-of-round roast beef, caramelized onions, melted aged provolone, and warm rosemary jus.',
     category: "MAIN_BOX",
     base_price: 28,
     protein_grams: 95,
@@ -219,29 +178,28 @@ const initialMenu: MenuItem[] = [
     fat_grams: 32,
     servings_per_box: 2,
     vessel_type: "VENTED_CLAMSHELL",
-    vessel_label: "Vented Black Clamshell",
+    vessel_label: "Vented Heat-Retaining Box",
     prep_weights_grams: {
       "Shaved Eye-of-Round Roast Beef (g)": 320,
-      '12" Sourdough Sub Loaf': 1,
+      '12" Hearth-Baked Loaf': 1,
       "Rosemary Jus Cup (2 oz)": 1,
     },
     reheating_instructions:
-      "Toast halves open-faced or wrapped loosely in foil at 400°F for 5 minutes until crust is crisp and provolone melts. Dip into warmed rosemary jus.",
+      "Toast halves at 400°F for 5 minutes until crisp and melty, then dip into warmed rosemary jus.",
     image_url: "/images/nsm-05-philly-melt.jpg",
     is_active: true,
     sort_order: 5,
-    initial_cap: 15,
-    sold_qty: 9,
-    recommended_upsell_sku: "NSM-08",
+    initial_cap: 10,
+    sold_qty: 8,
   },
   {
     id: "item-nsm-06",
     sku: "NSM-06",
     name: "Greek-Yogurt Tiramisu Tray",
     slug: "greek-yogurt-tiramisu-tray",
-    tagline: "Skyr-Mascarpone Espresso Cream",
+    tagline: "Skyr-Mascarpone Espresso Cream • 2 Squares",
     description:
-      "Two generous artisanal squares layered with whipped Icelandic Skyr-mascarpone cream, dark espresso-soaked savoiardi, and Dutch-process cocoa. Clean indulgence.",
+      "Two generous artisanal tiramisu squares layered with whipped Icelandic Skyr-mascarpone cream, dark espresso ladyfingers, and Dutch cocoa.",
     category: "DESSERT",
     base_price: 14,
     protein_grams: 24,
@@ -250,26 +208,25 @@ const initialMenu: MenuItem[] = [
     fat_grams: 18,
     servings_per_box: 2,
     vessel_type: "DESSERT_CARTON",
-    vessel_label: "Square Dessert Carton",
+    vessel_label: "Square Dessert Box",
     prep_weights_grams: {
-      "Tiramisu Square (2-pack)": 1,
+      "Tiramisu Tray (2 Squares)": 1,
     },
-    reheating_instructions:
-      "Serve chilled straight from the fridge. Best enjoyed within 48 hours of Saturday handoff.",
+    reheating_instructions: "Serve chilled straight from the fridge.",
     image_url: "/images/nsm-06-tiramisu.jpg",
     is_active: true,
     sort_order: 6,
-    initial_cap: 20,
-    sold_qty: 11,
+    initial_cap: 16,
+    sold_qty: 10,
   },
   {
     id: "item-nsm-07",
     sku: "NSM-07",
-    name: "Mama’s Sourdough Twin-Pack",
-    slug: "mamas-sourdough-twin-pack",
-    tagline: "2 Hearth-Baked Artisan Flatbread Loaves",
+    name: "Mama’s Hearth Flatbread Twin-Pack",
+    slug: "mamas-hearth-flatbread-twin-pack",
+    tagline: "2 Fresh Hearth-Baked Artisan Flatbreads",
     description:
-      "Two naturally leavened, blistered hearth flatbread loaves brushed with cold-pressed olive oil and flaky Maldon sea salt. Built for tearing and dipping.",
+      "Two fresh hearth-baked blistered flatbread loaves brushed with cold-pressed olive oil and flaky Maldon sea salt. Built for tearing and dipping.",
     category: "ADD_ON",
     base_price: 8,
     protein_grams: 18,
@@ -280,24 +237,24 @@ const initialMenu: MenuItem[] = [
     vessel_type: "KRAFT_BREAD_BAG",
     vessel_label: "Branded Kraft Bread Bag",
     prep_weights_grams: {
-      "Hearth Sourdough Flatbread": 2,
+      "Hearth Flatbread Loaf": 2,
     },
     reheating_instructions:
-      "Mist lightly with water and warm directly on a 425°F oven rack for 3 minutes for a crackling hearth crust.",
+      "Warm directly on a 425°F oven rack for 3 minutes for a crackling crust.",
     image_url: "/images/nsm-07-sourdough-twin.jpg",
     is_active: true,
     sort_order: 7,
-    initial_cap: 30,
-    sold_qty: 16,
+    initial_cap: 24,
+    sold_qty: 15,
   },
   {
     id: "item-nsm-08",
     sku: "NSM-08",
     name: "Extra 200g Grilled Protein Cup",
     slug: "extra-200g-grilled-protein-cup",
-    tagline: "AAA Sirloin Cubes or Saffron Joojeh",
+    tagline: "Boost Any Box Past 150g Total Protein",
     description:
-      "A clean 200g side cup of live-fire AAA Alberta sirloin cubes or saffron-marinated joojeh chicken to push any box past 150g total protein.",
+      "A clean 200g side cup of live-fire AAA Alberta sirloin cubes, saffron joojeh chicken, or a 50/50 mix.",
     category: "ADD_ON",
     base_price: 15,
     protein_grams: 55,
@@ -311,68 +268,70 @@ const initialMenu: MenuItem[] = [
       "Extra Grilled Protein (g)": 200,
     },
     reheating_instructions:
-      "Warm gently in a hot skillet for 60 seconds with a splash of broth or chimichurri.",
+      "Warm gently in a hot skillet for 60 seconds with a splash of chimichurri or broth.",
     image_url: "/images/nsm-08-protein-cup.jpg",
     is_active: true,
     sort_order: 8,
-    initial_cap: 25,
-    sold_qty: 13,
-    modifiers: [
-      {
-        id: "cup_protein",
-        label: "Choose Protein",
-        required: true,
-        options: [
-          { id: "sirloin", label: "AAA Alberta Sirloin Cubes", priceDelta: 0 },
-          { id: "joojeh", label: "Saffron Joojeh Chicken", priceDelta: 0 },
-        ],
-      },
-    ],
+    initial_cap: 20,
+    sold_qty: 12,
+    protein_choices: ["Beef", "Chicken", "Beef & Chicken"],
   },
 ];
 
+// Saturday Afternoon Pickup Windows (starting 12:30 PM — never too late!)
 const initialSlots: PickupSlot[] = [
   {
-    id: "slot-445",
+    id: "slot-1230",
     drop_id: "drop-01",
-    tier: "COMMISSARY_CURBSIDE",
-    label: "4:45 PM – 5:00 PM",
-    window_start: "16:45",
-    window_end: "17:00",
-    max_capacity: 8,
-    booked_count: 5,
-    is_hidden: false,
-  },
-  {
-    id: "slot-500",
-    drop_id: "drop-01",
-    tier: "COMMISSARY_CURBSIDE",
-    label: "5:00 PM – 5:15 PM",
-    window_start: "17:00",
-    window_end: "17:15",
+    tier: "KITCHEN_PICKUP",
+    label: "12:30 PM – 1:15 PM",
+    window_start: "12:30",
+    window_end: "13:15",
     max_capacity: 10,
     booked_count: 7,
     is_hidden: false,
   },
   {
-    id: "slot-515",
+    id: "slot-1315",
     drop_id: "drop-01",
-    tier: "COMMISSARY_CURBSIDE",
-    label: "5:15 PM – 5:30 PM",
-    window_start: "17:15",
-    window_end: "17:30",
+    tier: "KITCHEN_PICKUP",
+    label: "1:15 PM – 2:00 PM",
+    window_start: "13:15",
+    window_end: "14:00",
+    max_capacity: 10,
+    booked_count: 8,
+    is_hidden: false,
+  },
+  {
+    id: "slot-1400",
+    drop_id: "drop-01",
+    tier: "KITCHEN_PICKUP",
+    label: "2:00 PM – 2:45 PM",
+    window_start: "14:00",
+    window_end: "14:45",
+    max_capacity: 10,
+    booked_count: 5,
+    is_hidden: false,
+  },
+  {
+    id: "slot-1445",
+    drop_id: "drop-01",
+    tier: "KITCHEN_PICKUP",
+    label: "2:45 PM – 3:30 PM",
+    window_start: "14:45",
+    window_end: "15:30",
     max_capacity: 10,
     booked_count: 4,
     is_hidden: false,
   },
   {
-    id: "slot-530",
+    id: "slot-1530",
     drop_id: "drop-01",
-    tier: "COMMISSARY_CURBSIDE",
-    label: "5:30 PM – 5:45 PM",
-    window_start: "17:30",
-    window_end: "17:45",
-    max_capacity: 8,
+    tier: "KITCHEN_PICKUP",
+    label: "3:30 PM – 4:15 PM",
+    window_start: "15:30",
+    window_end: "16:15",
+    max_capacity: 10,
     booked_count: 3,
     is_hidden: false,
   },
@@ -380,9 +339,9 @@ const initialSlots: PickupSlot[] = [
     id: "slot-vip-nw",
     drop_id: "drop-01",
     tier: "VIP_NW_EXPRESS",
-    label: "5:00 PM – 5:45 PM (NW Express)",
-    window_start: "17:00",
-    window_end: "17:45",
+    label: "1:00 PM – 3:00 PM (NW Express)",
+    window_start: "13:00",
+    window_end: "15:00",
     max_capacity: 5,
     booked_count: 3,
     is_hidden: false,
@@ -398,15 +357,15 @@ const initialOrders: Order[] = [
     customer_name: "Darius K.",
     customer_phone: "+14035550141",
     customer_email: "darius.k@example.ca",
-    fulfillment_type: "COMMISSARY_PICKUP",
-    pickup_slot_id: "slot-445",
-    pickup_slot_label: "4:45 PM – 5:00 PM",
+    fulfillment_type: "KITCHEN_PICKUP",
+    pickup_slot_id: "slot-1230",
+    pickup_slot_label: "12:30 PM – 1:15 PM",
     payment_status: "PAID",
-    payment_provider: "DEMO_PREVIEW",
-    payment_reference: "PAY-NSM-1041",
+    payment_provider: "SQUARE",
+    payment_reference: "SQ-NSM-1041",
     kitchen_status: "PACKED",
     curbside_arrived: true,
-    curbside_arrived_at: "2026-12-19T23:46:00Z",
+    curbside_arrived_at: "2026-12-19T19:35:00Z",
     subtotal: 77,
     delivery_fee: 0,
     gst_amount: 3.85,
@@ -421,16 +380,15 @@ const initialOrders: Order[] = [
         quantity: 1,
         unit_price: 38,
         protein_grams: 95,
-        selected_modifiers: { "Steak Sear Temperature": "Medium-Rare (Chef Recommended)" },
       },
       {
         menu_item_id: "item-nsm-03",
         sku: "NSM-03",
-        name: "Sourdough Square Pan Pie",
+        name: "Hearth-Baked Square Pan Pie",
         quantity: 1,
         unit_price: 39,
         protein_grams: 115,
-        selected_modifiers: { "Chili-Honey Finish": "Warm Chili-Honey Drizzle" },
+        protein_choice: "Beef & Chicken",
       },
     ],
     created_at: "2026-12-17T19:03:12Z",
@@ -448,24 +406,24 @@ const initialOrders: Order[] = [
     postal_code: "T2N 3P9",
     delivery_zone: "NW",
     payment_status: "PAID",
-    payment_provider: "DEMO_PREVIEW",
-    payment_reference: "PAY-NSM-1042",
+    payment_provider: "SQUARE",
+    payment_reference: "SQ-NSM-1042",
     kitchen_status: "IN_OVEN",
-    subtotal: 80,
+    subtotal: 79,
     delivery_fee: 0,
-    gst_amount: 4.0,
-    total_paid: 84.0,
+    gst_amount: 3.95,
+    total_paid: 82.95,
     total_protein_grams: 239,
     sms_opt_in: true,
     items: [
       {
         menu_item_id: "item-nsm-02",
         sku: "NSM-02",
-        name: "No-Stick Kabab Protein Bowl",
+        name: "Charred Kabab Protein Bowl",
         quantity: 1,
         unit_price: 31,
         protein_grams: 105,
-        selected_modifiers: { "Skewer Mix": "50/50 Koobideh & Saffron Joojeh" },
+        protein_choice: "Beef & Chicken",
       },
       {
         menu_item_id: "item-nsm-04",
@@ -474,7 +432,7 @@ const initialOrders: Order[] = [
         quantity: 1,
         unit_price: 34,
         protein_grams: 110,
-        selected_modifiers: { "Protein Selection": "Charred Chicken & Lean Beef" },
+        protein_choice: "Chicken",
       },
       {
         menu_item_id: "item-nsm-06",
@@ -483,7 +441,6 @@ const initialOrders: Order[] = [
         quantity: 1,
         unit_price: 14,
         protein_grams: 24,
-        selected_modifiers: {},
       },
     ],
     created_at: "2026-12-17T19:08:45Z",
@@ -498,10 +455,10 @@ const initialOrders: Order[] = [
     customer_email: "trevor.b@example.ca",
     fulfillment_type: "VIP_NW_PICKUP",
     pickup_slot_id: "slot-vip-nw",
-    pickup_slot_label: "5:00 PM – 5:45 PM (NW Express)",
+    pickup_slot_label: "1:00 PM – 3:00 PM (NW Express)",
     payment_status: "PAID",
-    payment_provider: "DEMO_PREVIEW",
-    payment_reference: "PAY-NSM-1043",
+    payment_provider: "SQUARE",
+    payment_reference: "SQ-NSM-1043",
     kitchen_status: "PREPPING",
     subtotal: 61,
     delivery_fee: 0,
@@ -517,7 +474,6 @@ const initialOrders: Order[] = [
         quantity: 1,
         unit_price: 38,
         protein_grams: 95,
-        selected_modifiers: { "Steak Sear Temperature": "Medium-Rare (Chef Recommended)" },
       },
       {
         menu_item_id: "item-nsm-08",
@@ -526,16 +482,15 @@ const initialOrders: Order[] = [
         quantity: 1,
         unit_price: 15,
         protein_grams: 55,
-        selected_modifiers: { "Choose Protein": "AAA Alberta Sirloin Cubes" },
+        protein_choice: "Beef",
       },
       {
         menu_item_id: "item-nsm-07",
         sku: "NSM-07",
-        name: "Mama’s Sourdough Twin-Pack",
+        name: "Mama’s Hearth Flatbread Twin-Pack",
         quantity: 1,
         unit_price: 8,
         protein_grams: 18,
-        selected_modifiers: {},
       },
     ],
     created_at: "2026-12-17T19:14:22Z",
@@ -553,8 +508,8 @@ const initialOrders: Order[] = [
     postal_code: "T2T 1Z6",
     delivery_zone: "SW",
     payment_status: "PAID",
-    payment_provider: "DEMO_PREVIEW",
-    payment_reference: "PAY-NSM-1044",
+    payment_provider: "SQUARE",
+    payment_reference: "SQ-NSM-1044",
     kitchen_status: "QUEUED",
     subtotal: 67,
     delivery_fee: 7,
@@ -570,16 +525,15 @@ const initialOrders: Order[] = [
         quantity: 1,
         unit_price: 28,
         protein_grams: 95,
-        selected_modifiers: {},
       },
       {
         menu_item_id: "item-nsm-03",
         sku: "NSM-03",
-        name: "Sourdough Square Pan Pie",
+        name: "Hearth-Baked Square Pan Pie",
         quantity: 1,
         unit_price: 39,
         protein_grams: 115,
-        selected_modifiers: { "Chili-Honey Finish": "Extra Calabrian Chili Heat" },
+        protein_choice: "Beef",
       },
     ],
     created_at: "2026-12-17T19:21:09Z",
@@ -589,30 +543,36 @@ const initialOrders: Order[] = [
 const initialWaitlist: WaitlistSubscriber[] = [
   {
     id: "wl-1",
+    first_name: "Maya",
     phone_e164: "+14035550111",
     email: "maya.t@calgary.ca",
     preferred_zone: "NW",
+    vip_number: 138,
     status: "ACTIVE",
     created_at: "2026-12-10T18:10:00Z",
-    last_notified_at: "2026-12-17T19:00:00Z",
+    last_notified_at: "2026-12-17T18:45:00Z",
   },
   {
     id: "wl-2",
+    first_name: "Liam",
     phone_e164: "+14035550122",
     email: "liam.g@example.ca",
     preferred_zone: "CENTRAL",
+    vip_number: 139,
     status: "ACTIVE",
     created_at: "2026-12-11T21:45:00Z",
-    last_notified_at: "2026-12-17T19:00:00Z",
+    last_notified_at: "2026-12-17T18:45:00Z",
   },
   {
     id: "wl-3",
+    first_name: "Farah",
     phone_e164: "+14035550133",
     email: "farah.n@example.ca",
     preferred_zone: "SW",
+    vip_number: 140,
     status: "ACTIVE",
     created_at: "2026-12-12T04:12:00Z",
-    last_notified_at: "2026-12-17T19:00:00Z",
+    last_notified_at: "2026-12-17T18:45:00Z",
   },
 ];
 
@@ -622,7 +582,7 @@ const initialFeedback: FeedbackEntry[] = [
     order_number: "NSM-1019",
     customer_name: "Darius K.",
     rating: 5,
-    message: "5 — Steak frites stayed crisp and medium-rare. Bring back the saffron tahdig every week!",
+    message: "5 — Steak frites stayed crisp and juicy. Saturday afternoon pickup was super easy!",
     received_at: "2026-12-13T18:04:00Z",
   },
   {
@@ -630,14 +590,14 @@ const initialFeedback: FeedbackEntry[] = [
     order_number: "NSM-1024",
     customer_name: "Hannah M.",
     rating: 5,
-    message: "5 — Easily fed both of us after our Saturday run. Tiramisu macros are unreal.",
+    message: "5 — Easily fed both of us after our Saturday workout. Tiramisu macros are unreal.",
     received_at: "2026-12-13T18:19:00Z",
   },
 ];
 
 declare global {
   // eslint-disable-next-line no-var
-  var __NASIMS_STORE__: DropStoreSnapshot | undefined;
+  var __NASIMS_STORE_V2__: DropStoreSnapshot | undefined;
 }
 
 function createInitialStore(): DropStoreSnapshot {
@@ -652,10 +612,10 @@ function createInitialStore(): DropStoreSnapshot {
 }
 
 export function getStore(): DropStoreSnapshot {
-  if (!globalThis.__NASIMS_STORE__) {
-    globalThis.__NASIMS_STORE__ = createInitialStore();
+  if (!globalThis.__NASIMS_STORE_V2__) {
+    globalThis.__NASIMS_STORE_V2__ = createInitialStore();
   }
-  return globalThis.__NASIMS_STORE__;
+  return globalThis.__NASIMS_STORE_V2__;
 }
 
 export function validateCalgaryPostalCode(raw: string): {
@@ -680,7 +640,7 @@ export function validateCalgaryPostalCode(raw: string): {
       valid: false,
       normalized: formatted,
       reason:
-        "Zone-batched delivery currently serves Calgary T2 & T3 postal codes. Choose Commissary Curbside Pickup for free!",
+        "Zone delivery currently covers Calgary T2 & T3 postal codes. Select Saturday Kitchen Pickup for free!",
     };
   }
 
@@ -713,13 +673,10 @@ export interface CreateOrderInput {
   items: {
     sku: string;
     quantity: number;
-    selected_modifiers?: Record<string, string>;
+    protein_choice?: string;
   }[];
 }
 
-/**
- * Atomic-style reservation guard matching the Postgres `reserve_drop_order` RPC.
- */
 export function reserveAndCreateOrder(input: CreateOrderInput): {
   ok: boolean;
   order?: Order;
@@ -730,7 +687,7 @@ export function reserveAndCreateOrder(input: CreateOrderInput): {
   if (store.drop.status !== "LIVE") {
     return {
       ok: false,
-      error: "This drop is not currently open for orders. Join the Thursday VIP Drop List.",
+      error: "This week’s batch is closed. Join the VIP Early-Access List for Thursday 11:45 AM!",
     };
   }
 
@@ -738,7 +695,6 @@ export function reserveAndCreateOrder(input: CreateOrderInput): {
     return { ok: false, error: "Your box is empty." };
   }
 
-  // 1. Validate inventory for every SKU before mutating
   const resolvedItems: OrderItem[] = [];
   let subtotal = 0;
   let totalProtein = 0;
@@ -764,11 +720,10 @@ export function reserveAndCreateOrder(input: CreateOrderInput): {
       quantity: req.quantity,
       unit_price: skuItem.base_price,
       protein_grams: skuItem.protein_grams,
-      selected_modifiers: req.selected_modifiers ?? {},
+      protein_choice: req.protein_choice,
     });
   }
 
-  // 2. Validate fulfillment guardrails
   let slot: PickupSlot | undefined;
   let deliveryFee = 0;
   let deliveryZone: "NW" | "NE" | "SW" | "SE" | "CENTRAL" | undefined;
@@ -778,7 +733,7 @@ export function reserveAndCreateOrder(input: CreateOrderInput): {
     if (store.drop.booked_delivery_stops >= store.drop.max_delivery_stops) {
       return {
         ok: false,
-        error: "All 15 Saturday delivery route stops are claimed. Switch to free Commissary Curbside Pickup!",
+        error: "All 15 Saturday delivery stops are claimed. Switch to free Saturday Kitchen Pickup!",
       };
     }
     const check = validateCalgaryPostalCode(input.postal_code ?? "");
@@ -792,20 +747,19 @@ export function reserveAndCreateOrder(input: CreateOrderInput): {
   } else {
     slot = store.slots.find((s) => s.id === input.pickup_slot_id);
     if (!slot) {
-      return { ok: false, error: "Please select a valid Saturday pickup window." };
+      return { ok: false, error: "Please select a Saturday afternoon pickup window." };
     }
     if (slot.booked_count >= slot.max_capacity) {
       return {
         ok: false,
         error:
           slot.tier === "VIP_NW_EXPRESS"
-            ? "NW Calgary VIP Express (5 cars/day bylaw cap) is full. Please choose Commissary Curbside."
-            : `Slot ${slot.label} just filled up. Please choose another 15-minute window.`,
+            ? "NW Calgary VIP Express (max 5 cars/drop) is full. Please choose Saturday Kitchen Pickup."
+            : `Window ${slot.label} just filled up. Please pick another Saturday afternoon slot.`,
       };
     }
   }
 
-  // 3. Commit decrements atomically
   for (const req of input.items) {
     const skuItem = store.menu.find((m) => m.sku === req.sku)!;
     skuItem.sold_qty += req.quantity;
@@ -841,7 +795,7 @@ export function reserveAndCreateOrder(input: CreateOrderInput): {
     delivery_zone: deliveryZone,
     payment_status: "PAID",
     payment_provider: input.payment_provider ?? store.drop.active_payment_provider,
-    payment_reference: `PAY-NSM-${nextNumber}`,
+    payment_reference: `SQ-NSM-${nextNumber}`,
     kitchen_status: "QUEUED",
     subtotal,
     delivery_fee: deliveryFee,
@@ -856,7 +810,6 @@ export function reserveAndCreateOrder(input: CreateOrderInput): {
 
   store.orders.unshift(order);
 
-  // Auto-flip to SOLD_OUT if all main boxes are sold out
   const remainingMains = store.menu
     .filter((m) => m.category === "MAIN_BOX" && m.is_active)
     .reduce((acc, m) => acc + Math.max(0, m.initial_cap - m.sold_qty), 0);
@@ -868,6 +821,7 @@ export function reserveAndCreateOrder(input: CreateOrderInput): {
 }
 
 export function addWaitlistSubscriber(input: {
+  first_name?: string;
   phone_e164: string;
   email: string;
   preferred_zone?: string;
@@ -875,18 +829,23 @@ export function addWaitlistSubscriber(input: {
   const store = getStore();
   const existing = store.waitlist.find(
     (w) =>
-      w.email.toLowerCase() === input.email.toLowerCase() ||
-      w.phone_e164 === input.phone_e164
+      (input.email && w.email.toLowerCase() === input.email.toLowerCase()) ||
+      (input.phone_e164 && w.phone_e164 === input.phone_e164)
   );
   if (existing) {
     existing.status = "ACTIVE";
+    if (input.first_name) existing.first_name = input.first_name.trim();
+    if (input.preferred_zone) existing.preferred_zone = input.preferred_zone;
     return existing;
   }
+  const nextVip = 138 + store.waitlist.length;
   const sub: WaitlistSubscriber = {
     id: `wl-${Date.now()}`,
+    first_name: input.first_name?.trim() || undefined,
     phone_e164: input.phone_e164.trim(),
     email: input.email.trim(),
     preferred_zone: input.preferred_zone || "NW",
+    vip_number: nextVip,
     status: "ACTIVE",
     created_at: new Date().toISOString(),
   };

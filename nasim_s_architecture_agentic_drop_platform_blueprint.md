@@ -2,7 +2,7 @@
 **Target Build Environment:** Antigravity (AI-Native / Agentic Full-Stack Generation)  
 **Brand Identity:** `@nasims` (Deep Olive `#3D4A3A`, Warm Cream `#F5EFE6`, Saffron Gold `#C9963B`, Terracotta Ember `#C85A32`, Charred Iron `#242220`)  
 **Market & Compliance:** Calgary, Alberta, Canada (AHS Food Safety `AR 31/2006` & City of Calgary Residential Bylaw `1P2007` compliant)  
-**Operational Goal:** Zero-touch, fully automated weekly "Thursday Noon Drop → Saturday Handoff" engine requiring minimal operator intervention.
+**Operational Goal:** Zero-touch, fully automated weekly "Thursday Noon Drop → weekend (Saturday and Sunday) Handoff" engine requiring minimal operator intervention.
 
 ---
 

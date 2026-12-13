@@ -18,7 +18,7 @@ export type VesselType =
   | "KRAFT_12OZ_CUP";
 
 export type FulfillmentType =
-  | "COMMISSARY_PICKUP"
+  | "KITCHEN_PICKUP"
   | "ZONE_DELIVERY"
   | "VIP_NW_PICKUP";
 
@@ -39,16 +39,7 @@ export type PaymentProviderId =
   | "STRIPE"
   | "INTERAC_ETRANSFER";
 
-export interface MenuModifierGroup {
-  id: string;
-  label: string;
-  required: boolean;
-  options: {
-    id: string;
-    label: string;
-    priceDelta: number;
-  }[];
-}
+export type ProteinOption = "Beef" | "Chicken" | "Beef & Chicken";
 
 export interface MenuItem {
   id: string;
@@ -73,14 +64,14 @@ export interface MenuItem {
   sort_order: number;
   initial_cap: number;
   sold_qty: number;
-  modifiers?: MenuModifierGroup[];
-  recommended_upsell_sku?: string;
+  /** Only protein selection (Beef / Chicken / Beef & Chicken) where applicable — no cluttered customizations */
+  protein_choices?: ProteinOption[];
 }
 
 export interface PickupSlot {
   id: string;
   drop_id: string;
-  tier: "COMMISSARY_CURBSIDE" | "VIP_NW_EXPRESS";
+  tier: "KITCHEN_PICKUP" | "VIP_NW_EXPRESS";
   label: string;
   window_start: string;
   window_end: string;
@@ -98,7 +89,8 @@ export interface DropConfig {
   drop_closes_at: string;
   service_date: string;
   service_date_label: string;
-  commissary_address: string;
+  pickup_location_label: string;
+  weekly_box_cap: number;
   max_delivery_stops: number;
   booked_delivery_stops: number;
   max_vip_home_cars: number;
@@ -115,7 +107,7 @@ export interface OrderItem {
   quantity: number;
   unit_price: number;
   protein_grams: number;
-  selected_modifiers: Record<string, string>;
+  protein_choice?: string;
 }
 
 export interface Order {
@@ -151,9 +143,11 @@ export interface Order {
 
 export interface WaitlistSubscriber {
   id: string;
+  first_name?: string;
   phone_e164: string;
   email: string;
   preferred_zone: string;
+  vip_number: number;
   status: "ACTIVE" | "UNSUBSCRIBED";
   created_at: string;
   last_notified_at?: string;

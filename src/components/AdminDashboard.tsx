@@ -11,6 +11,7 @@ import {
   CopyPlus,
   CreditCard,
   Flame,
+  LogOut,
   MapPin,
   Navigation,
   Package,
@@ -77,10 +78,19 @@ export function AdminDashboard() {
 
   const loadSnapshot = useCallback(async () => {
     const res = await fetch("/api/admin", { cache: "no-store" });
+    if (res.status === 401) {
+      window.location.reload();
+      return;
+    }
     if (res.ok) {
       setData(await res.json());
     }
   }, []);
+
+  async function handleLogout() {
+    await fetch("/api/admin/logout", { method: "POST" });
+    window.location.reload();
+  }
 
   useEffect(() => {
     loadSnapshot();
@@ -191,6 +201,15 @@ export function AdminDashboard() {
               title="Refresh Live Telemetry"
             >
               <RefreshCw className={`h-4 w-4 ${busy ? "animate-spin" : ""}`} />
+            </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="flex h-9 items-center gap-1.5 rounded-xl border border-[#F5EFE6]/15 bg-[#242220]/40 px-3 text-xs font-semibold text-[#F5EFE6] hover:border-[#C85A32] hover:text-[#C85A32]"
+              title="Sign Out"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Sign Out</span>
             </button>
           </div>
         </div>

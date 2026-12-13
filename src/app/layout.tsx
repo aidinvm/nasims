@@ -1,46 +1,38 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Work_Sans, Space_Mono } from "next/font/google";
+import { Plus_Jakarta_Sans, Inter } from "next/font/google";
 import "./globals.css";
 
-const fraunces = Fraunces({
+const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
   weight: ["500", "600", "700", "800"],
-  variable: "--font-fraunces",
+  variable: "--font-jakarta",
   display: "swap",
 });
 
-const workSans = Work_Sans({
+const inter = Inter({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
-  variable: "--font-work-sans",
-  display: "swap",
-});
-
-const spaceMono = Space_Mono({
-  subsets: ["latin"],
-  weight: ["400", "700"],
-  variable: "--font-space-mono",
+  variable: "--font-inter",
   display: "swap",
 });
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://nasims.ca"),
-  title: "Nasim’s — Live-Fire Protein. Hearth-Baked Craft. | Calgary Weekend Drop",
+  title: "Nasim’s — Calgary’s High-Protein Saturday Food Drop",
   description:
-    "Generous 2-person shareable boxes engineered for 95g–115g of clean protein. Pre-order Thursday at noon MST. Pick up hot Saturday evening in Calgary.",
+    "2-person shareable boxes packed with 95g–115g of clean live-fire protein. Strictly 60 boxes/week. Pre-order Thu 12 PM – Fri 12 PM MST. Pick up or delivered hot Saturday afternoon.",
   keywords: [
     "Nasim's",
     "Calgary food drop",
-    "high protein meal boxes Calgary",
+    "high protein meals Calgary",
     "AAA Alberta sirloin",
-    "sourdough square pie Calgary",
     "Persian kabab protein bowl",
-    "weekend food drop Calgary",
+    "Saturday food pickup Calgary",
   ],
   openGraph: {
-    title: "Nasim’s — Live-Fire Protein. Hearth-Baked Craft.",
+    title: "Nasim’s — Calgary’s High-Protein Saturday Food Drop",
     description:
-      "Calgary's weekly limited-batch high-protein drop. 95g–115g clean protein per shareable box. Pre-order Thursday 12:00 PM MST.",
+      "2-person shareable boxes packed with 95g–115g of clean protein. 24-hour weekly drop window (Thu Noon – Fri Noon). Hot Saturday afternoon pickup or delivery.",
     url: "https://nasims.ca",
     siteName: "Nasim’s",
     images: [
@@ -48,7 +40,7 @@ export const metadata: Metadata = {
         url: "/images/hero-feast.jpg",
         width: 1200,
         height: 675,
-        alt: "Nasim's Live-Fire Protein & Hearth-Baked Craft Feast",
+        alt: "Nasim's High-Protein Live-Fire Feast",
       },
     ],
     locale: "en_CA",
@@ -56,15 +48,15 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Nasim’s — Live-Fire Protein. Hearth-Baked Craft.",
+    title: "Nasim’s — Calgary’s High-Protein Saturday Food Drop",
     description:
-      "Calgary weekend drop. 95g–115g clean protein shareable boxes. Thursday Noon Drop → Saturday Handoff.",
+      "95g–115g clean protein shareable boxes. Strictly 60 boxes/week. Order Thu Noon – Fri Noon, enjoy hot Saturday afternoon.",
     images: ["/images/hero-feast.jpg"],
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: "#3D4A3A",
+  themeColor: "#2B3529",
   width: "device-width",
   initialScale: 1,
 };
@@ -75,11 +67,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="en"
-      className={`${fraunces.variable} ${workSans.variable} ${spaceMono.variable}`}
-    >
-      <body className="min-h-screen bg-[#3D4A3A] text-[#F5EFE6] antialiased selection:bg-[#C9963B] selection:text-[#242220]">
+    <html lang="en" className={`${jakarta.variable} ${inter.variable}`}>
+      <body className="min-h-screen bg-[#2B3529] text-[#F6F1E9] antialiased">
         {children}
       </body>
     </html>
