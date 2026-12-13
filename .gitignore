@@ -30,3 +30,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# private docs & raw design source archives
+Logo-graphics/
+*.pdf
+*.psd
+*.zip
