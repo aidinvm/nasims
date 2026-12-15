@@ -17,6 +17,11 @@ Every production deployment to **https://nasims.ca** is tracked with an annotate
 
 ## Releases
 
+### `v1.3.0` — 2026-12-15 ("Coming Soon" Cover Page Toggle + Admin Preview Bypass)
+- **Coming Soon Cover (`ComingSoonCover.tsx`):** Branded Calgary launch cover with Nasim's wordmark, working VIP Waitlist signup, and `vmnasims@gmail.com` contact link.
+- **1-Click Toggle in `/admin → Overview`:** Flip between public storefront and Coming Soon cover instantly (persisted in Private Vercel Blob).
+- **Authenticated Admin Preview (`/?preview=1`):** Signed-in operators can preview the real landing page live while public visitors continue seeing the Coming Soon cover.
+
 ### `v1.2.0` — 2026-12-13 (Automatic Thu 12 PM – Fri 12 PM MST Ordering Window Lock)
 - **AK Pizza-Style Time-Gated Pre-Ordering:** Added `src/lib/dropWindow.ts` enforced on BOTH storefront UI and server-side checkout API. Outside the 24-hour window (`drop_opens_at` → `drop_closes_at`), ordering is automatically locked (`UPCOMING` / `CLOSED`) while customers can preview the full menu, join the VIP Early-Access list, and add the Thursday 12:00 PM drop to their calendar.
 - **Zero-Refresh Auto-Unlock:** The exact second the Thursday 12:00 PM MST countdown hits zero, `Add to Box` unlocks automatically in the browser.

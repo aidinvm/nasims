@@ -98,6 +98,9 @@ export interface DropConfig {
   flat_delivery_fee: number;
   gst_rate: number;
   active_payment_provider: PaymentProviderId;
+  coming_soon_enabled?: boolean;
+  coming_soon_headline?: string;
+  coming_soon_message?: string;
   archived_at?: string;
 }
 

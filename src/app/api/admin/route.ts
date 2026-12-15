@@ -400,6 +400,21 @@ export async function POST(req: NextRequest) {
         break;
       }
 
+      case "SET_COMING_SOON": {
+        const enabled = Boolean(body.enabled);
+        const target = store.drops.find((dr) => dr.id === store.active_drop_id) || store.drop;
+        target.coming_soon_enabled = enabled;
+        if (typeof body.headline === "string" && body.headline.trim()) {
+          target.coming_soon_headline = body.headline.trim();
+        }
+        if (typeof body.message === "string" && body.message.trim()) {
+          target.coming_soon_message = body.message.trim();
+        }
+        store.drop = target;
+        await saveStoreAsync(store);
+        break;
+      }
+
       /* ---------------- PICKUP SLOTS CRUD ---------------- */
       case "CREATE_SLOT": {
         const s = body.slot || {};

@@ -12,6 +12,8 @@ import {
   Database,
   Download,
   Edit3,
+  Eye,
+  EyeOff,
   LayoutDashboard,
   LogOut,
   Navigation,
@@ -817,6 +819,92 @@ export function AdminDashboard() {
            ========================================================= */}
         {tab === "overview" && (
           <div className="space-y-6">
+            {/* COMING SOON COVER PAGE TOGGLE BANNER */}
+            <div
+              className={`flex flex-col justify-between gap-4 rounded-2xl border p-5 sm:flex-row sm:items-center ${
+                data.drop.coming_soon_enabled
+                  ? "border-[#C85A32] bg-[#3B1D15]"
+                  : "border-[#F6F1E9]/10 bg-[#2B3529]"
+              }`}
+            >
+              <div className="flex items-start gap-3">
+                <div
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${
+                    data.drop.coming_soon_enabled
+                      ? "bg-[#C85A32] text-white"
+                      : "bg-[#1F1D1B] text-[#E2B660]"
+                  }`}
+                >
+                  {data.drop.coming_soon_enabled ? (
+                    <EyeOff className="h-5 w-5" />
+                  ) : (
+                    <Eye className="h-5 w-5" />
+                  )}
+                </div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-base font-extrabold">
+                      “Coming Soon” Cover Page
+                    </h2>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${
+                        data.drop.coming_soon_enabled
+                          ? "bg-[#C85A32] text-white"
+                          : "bg-emerald-500/20 text-emerald-300"
+                      }`}
+                    >
+                      {data.drop.coming_soon_enabled
+                        ? "COVER ACTIVE (PUBLIC HIDDEN)"
+                        : "OFF (STOREFRONT PUBLIC)"}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-[#F6F1E9]/80">
+                    {data.drop.coming_soon_enabled
+                      ? "Public visitors see only the branded Coming Soon + VIP Waitlist cover. You can still preview the real site using Admin Preview."
+                      : "Turn this ON anytime you are updating the landing page or menu so public visitors see a clean Coming Soon cover instead."}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {data.drop.coming_soon_enabled && (
+                  <a
+                    href="/?preview=1"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2B660]/50 bg-[#1F1D1B] px-3.5 py-2.5 text-xs font-bold text-[#E2B660] hover:bg-[#1F1D1B]/80"
+                  >
+                    <Eye className="h-3.5 w-3.5" />
+                    Admin Preview ↗
+                  </a>
+                )}
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    runAction(
+                      {
+                        action: "SET_COMING_SOON",
+                        enabled: !data.drop.coming_soon_enabled,
+                      },
+                      !data.drop.coming_soon_enabled
+                        ? "Coming Soon cover is now ON — public storefront hidden!"
+                        : "Coming Soon cover is OFF — storefront is live to the public!"
+                    )
+                  }
+                  className={`rounded-xl px-4 py-2.5 text-xs font-bold transition ${
+                    data.drop.coming_soon_enabled
+                      ? "bg-emerald-500 text-[#1F1D1B] hover:bg-emerald-400"
+                      : "bg-[#C85A32] text-white hover:bg-[#A94724]"
+                  }`}
+                >
+                  {data.drop.coming_soon_enabled
+                    ? "Turn OFF & Publish Site"
+                    : "Turn ON Coming Soon Cover"}
+                </button>
+              </div>
+            </div>
+
             <div className="grid gap-6 lg:grid-cols-2">
               {/* Active Storefront Quick Control */}
               <div className="rounded-2xl border border-[#F6F1E9]/10 bg-[#2B3529] p-5 space-y-4">
