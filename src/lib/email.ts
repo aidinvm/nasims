@@ -52,8 +52,8 @@ export async function sendWaitlistEmails(sub: WaitlistSubscriber): Promise<boole
       <h1 style="font-size: 24px; margin: 8px 0 12px;">You're locked in as VIP #${sub.vip_number}!</h1>
       <p style="font-size: 14px; line-height: 1.6; color: #3D3935;">
         Hi ${sub.first_name || "there"},<br/><br/>
-        You're officially on Nasim's Thursday VIP Early-Access List (${sub.preferred_zone} Calgary).
-        Every Thursday at <strong>11:45 AM MST</strong> — 15 minutes before the public noon release — you'll get our weekly drop link so you can claim your Saturday afternoon boxes before they sell out.
+        You're officially on Nasim's Weekly VIP Early-Access List (${sub.preferred_zone} Calgary).
+        Every Wednesday at <strong>11:00 AM MST</strong> — 1 full hour before our 48-hour public pre-order opens at noon — you'll get our private drop link so you can claim your Saturday afternoon boxes before they sell out.
       </p>
       <p style="margin-top: 20px;">
         <a href="https://nasims.ca" style="display: inline-block; background: #C85A32; color: #FFFFFF; text-decoration: none; font-weight: 700; padding: 12px 20px; border-radius: 10px; font-size: 14px;">View This Week's Menu</a>
@@ -76,7 +76,7 @@ export async function sendWaitlistEmails(sub: WaitlistSubscriber): Promise<boole
     sub.email
       ? sendResendEmail({
           to: sub.email,
-          subject: `You're VIP #${sub.vip_number} — Nasim's Thursday 11:45 AM Early Access`,
+          subject: `You're VIP #${sub.vip_number} — Nasim's 1-Hour Early VIP Access`,
           html: customerHtml,
         })
       : Promise.resolve({ sent: false }),

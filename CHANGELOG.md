@@ -17,6 +17,10 @@ Every production deployment to **https://nasims.ca** is tracked with an annotate
 
 ## Releases
 
+### `v1.4.0` — 2026-12-15 (Animated Wordmark on Coming Soon Cover + 48-Hr Pre-Order Window & 1-Hr Early VIP Access)
+- **Animated Nasim's Wordmark:** Added cinematic entrance reveal, warm hearth-ember ambient glow, and subtle gold light sweep to Nasim's wordmark on `ComingSoonCover.tsx` (respects `prefers-reduced-motion`).
+- **48-Hour Pre-Order Window + 1-Hour Early VIP Access:** Expanded regular pre-orders to **48 hours** (**Wednesday 12:00 PM – Friday 12:00 PM MST**), with VIP Early-Access opening **1 full hour earlier (Wednesday 11:00 AM MST)** across storefront, `.ics` calendar alarm, emails, and cron scheduler.
+
 ### `v1.3.0` — 2026-12-15 ("Coming Soon" Cover Page Toggle + Admin Preview Bypass)
 - **Coming Soon Cover (`ComingSoonCover.tsx`):** Branded Calgary launch cover with Nasim's wordmark, working VIP Waitlist signup, and `vmnasims@gmail.com` contact link.
 - **1-Click Toggle in `/admin → Overview`:** Flip between public storefront and Coming Soon cover instantly (persisted in Private Vercel Blob).

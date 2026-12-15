@@ -56,3 +56,56 @@
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+@keyframes nasimsWordmarkReveal {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+    filter: blur(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes nasimsEmberGlow {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes nasimsGoldSweep {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+  }
+  38%, 100% {
+    transform: translateX(240%) skewX(-18deg);
+  }
+}
+
+.nasims-wordmark-enter {
+  animation: nasimsWordmarkReveal 0.95s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.nasims-ember-aura {
+  animation: nasimsEmberGlow 4.2s ease-in-out infinite;
+}
+
+.nasims-gold-sweep {
+  animation: nasimsGoldSweep 5.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nasims-wordmark-enter,
+  .nasims-ember-aura,
+  .nasims-gold-sweep {
+    animation: none;
+  }
+}

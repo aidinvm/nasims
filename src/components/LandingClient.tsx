@@ -46,8 +46,8 @@ const FAQS = [
     a: "Yes. Every Main Box packs 95g–115g of clean protein (about 48g–58g per person) with generous sides — built to satisfy two hungry adults or give one athlete two full high-protein meals.",
   },
   {
-    q: "Why is ordering only open for 24 hours (Thu Noon – Fri Noon)?",
-    a: "We cook strictly to order in a single 60-box batch using fresh AAA Alberta beef and locally sourced ingredients. Locking orders Friday at noon lets us source exact cuts Friday afternoon and fire everything fresh Saturday morning — zero leftovers, zero frozen stock.",
+    q: "Why is ordering open for 48 hours (Wed Noon – Fri Noon)?",
+    a: "We cook strictly to order in a single 60-box batch using fresh AAA Alberta beef and locally sourced ingredients. Opening 48 hours ahead (Wed 12 PM – Fri 12 PM, with VIPs getting 1-hour early access at Wed 11 AM) gives you plenty of time to order while letting us source exact cuts Friday afternoon and fire everything fresh Saturday morning.",
   },
   {
     q: "What is NW Calgary VIP Express Pickup?",
@@ -157,11 +157,11 @@ export function LandingClient({
       : 0;
 
   const batchStatusLabel = isUpcoming
-    ? "Opens Thu 12:00 PM MST"
+    ? "Opens Wed 12:00 PM MST"
     : isSoldOut || remainingMainBoxes === 0
     ? "This Week Sold Out"
     : !isLive
-    ? "Ordering Closed • Next Thu 12 PM"
+    ? "Ordering Closed • Next Wed 12 PM"
     : claimedPct >= 75
     ? "Almost Gone"
     : claimedPct >= 45
@@ -346,8 +346,9 @@ export function LandingClient({
             <p className="max-w-xl text-base leading-relaxed text-[#F6F1E9]/90 sm:text-lg">
               Generous 2-person shareable boxes packed with{" "}
               <strong className="font-semibold text-white">95g–115g of clean protein</strong>.
-              Order during our tight <strong className="font-semibold text-white">24-hour window</strong>{" "}
-              (Thu Noon – Fri Noon), then pick up or get delivered hot Saturday afternoon starting at{" "}
+              Order during our <strong className="font-semibold text-white">48-hour pre-order window</strong>{" "}
+              (Wed Noon – Fri Noon; VIPs get <strong className="font-semibold text-white">1-hour early access at 11:00 AM</strong>),
+              then pick up or get delivered hot Saturday afternoon starting at{" "}
               <strong className="font-semibold text-white">12:30 PM</strong>.
             </p>
 
@@ -355,11 +356,11 @@ export function LandingClient({
             <div className="space-y-3">
               <CountdownPill
                 targetIso={isLive ? drop.drop_closes_at : drop.drop_opens_at}
-                fallbackDay={isLive ? "FRI" : "THU"}
+                fallbackDay={isLive ? "FRI" : "WED"}
                 labelPrefix={
                   isLive
-                    ? "24-HR WINDOW CLOSES FRI 12:00 PM MST"
-                    : "NEXT DROP OPENS THU 12:00 PM MST"
+                    ? "48-HR WINDOW CLOSES FRI 12:00 PM MST"
+                    : "NEXT 48-HR DROP OPENS WED 12:00 PM MST"
                 }
               />
 
@@ -390,13 +391,13 @@ export function LandingClient({
                     {isSoldOut
                       ? "This Week’s Batch Sold Out"
                       : isUpcoming
-                      ? "Pre-Ordering Opens Thursday at 12:00 PM MST"
-                      : "This Week’s 24-Hour Window Has Closed"}
+                      ? "Pre-Ordering Opens Wednesday at 12:00 PM MST"
+                      : "This Week’s 48-Hour Window Has Closed"}
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-[#F6F1E9]/85">
                     Preview the full menu below right now so you know what to grab the second the
                     countdown hits zero. Join our VIP list for{" "}
-                    <strong className="text-white">Thursday 11:45 AM early access</strong>.
+                    <strong className="text-white">1-hour early access (Wed 11:00 AM MST)</strong>.
                   </p>
                 </div>
               )}
@@ -429,7 +430,7 @@ export function LandingClient({
                 className="inline-flex items-center gap-2 rounded-2xl border border-[#F6F1E9]/25 bg-[#1F1D1B]/70 px-5 py-4 text-sm font-semibold text-[#F6F1E9] backdrop-blur-sm transition hover:border-[#E2B660] hover:text-[#E2B660]"
               >
                 <CalendarPlus className="h-4 w-4 text-[#E2B660]" />
-                Add Thu Drop to Calendar
+                Add Wed Drop to Calendar
               </button>
               {!isLive && (
                 <a
@@ -473,11 +474,12 @@ export function LandingClient({
               </div>
               <div>
                 <h2 className="text-base font-bold text-[#F6F1E9]">
-                  Order in Our 24-Hr Window
+                  Order in Our 48-Hr Window
                 </h2>
                 <p className="mt-1 text-sm leading-relaxed text-[#F6F1E9]/75">
-                  Opens <strong>Thu 12:00 PM</strong> (11:45 AM for VIPs) and closes{" "}
-                  <strong>Fri 12:00 PM</strong> — or the moment all 60 boxes are claimed.
+                  Opens <strong>Wed 12:00 PM</strong> (<strong>11:00 AM</strong> for VIPs — 1 hour
+                  early!) and closes <strong>Fri 12:00 PM</strong> or when the 60-box batch sells
+                  out.
                 </p>
               </div>
             </div>
@@ -717,8 +719,8 @@ export function LandingClient({
                         ) : !isLive ? (
                           <span>
                             {isUpcoming
-                              ? "Opens Thursday 12:00 PM MST"
-                              : "Ordering Closed — Next Drop Thu 12 PM"}
+                              ? "Opens Wednesday 12:00 PM MST"
+                              : "Ordering Closed — Next Drop Wed 12 PM"}
                           </span>
                         ) : wasJustAdded ? (
                           <>
@@ -893,16 +895,16 @@ export function LandingClient({
               <div className="space-y-3 lg:col-span-6">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#C9963B]/20 px-3 py-1 text-xs font-bold text-[#E2B660]">
                   <Sparkles className="h-3.5 w-3.5" />
-                  15-Minute VIP Early Access • {137 + waitlistCount} Calgarians On List
+                  1-Hour Early VIP Access • {137 + waitlistCount} Calgarians On List
                 </span>
                 <h2 className="text-3xl font-extrabold tracking-tight text-[#F6F1E9] sm:text-4xl">
-                  Beat the Sellout Every Thursday
+                  Beat the Sellout Every Wednesday
                 </h2>
                 <p className="text-sm leading-relaxed text-[#F6F1E9]/80 sm:text-base">
-                  Because we cap every batch at 60 boxes and close Friday at noon, popular boxes
-                  sell out fast. VIP members receive our private ordering SMS{" "}
-                  <strong className="text-white">Thursday at 11:45 AM MST</strong> — 15 minutes
-                  before the public noon release.
+                  Because we cap every batch at 60 boxes, popular dishes sell out fast. VIP
+                  members receive our private ordering link{" "}
+                  <strong className="text-white">Wednesday at 11:00 AM MST</strong> — a full hour
+                  before the 48-hour public pre-order opens at noon.
                 </p>
                 <ul className="space-y-1.5 pt-1 text-xs text-[#F6F1E9]/75">
                   <li className="flex items-center gap-2">
@@ -928,7 +930,7 @@ export function LandingClient({
                       VIP Early Access Confirmed • #{wlResult.vipNumber}
                     </p>
                     <h3 className="mt-1 text-xl font-bold text-[#F6F1E9]">
-                      You’re on the Thursday 11:45 AM List!
+                      You’re on the 1-Hour Early VIP List!
                     </h3>
                     <p className="mt-2 text-sm text-[#F6F1E9]/80">{wlResult.message}</p>
                     <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
@@ -940,7 +942,7 @@ export function LandingClient({
                         className="inline-flex items-center gap-1.5 rounded-xl bg-[#E2B660] px-4 py-2 text-xs font-bold text-[#1F1D1B] hover:bg-[#C9963B]"
                       >
                         <CalendarPlus className="h-3.5 w-3.5" />
-                        Add Thu 11:45 AM Alarm to Calendar
+                        Add Wed 11:00 AM VIP Alarm
                       </button>
                       <button
                         type="button"
@@ -999,7 +1001,7 @@ export function LandingClient({
                     >
                       {wlSubmitting
                         ? "Reserving Your VIP Spot..."
-                        : "Unlock Thursday 11:45 AM VIP Early Access"}
+                        : "Unlock 1-Hour Early VIP Access (Wed 11:00 AM)"}
                     </button>
                   </form>
                 )}

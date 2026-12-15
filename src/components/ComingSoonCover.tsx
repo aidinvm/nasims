@@ -59,18 +59,29 @@ export function ComingSoonCover({ headline, message }: ComingSoonCoverProps) {
       <div className="absolute inset-0 bg-gradient-to-b from-[#2B3529]/85 via-[#1F1D1B]/85 to-[#1F1D1B]" />
 
       <div className="relative z-10 w-full max-w-xl text-center">
-        <div className="flex justify-center">
-          <Image
-            src="/images/nasims-wordmark.png"
-            alt="Nasim’s"
-            width={180}
-            height={54}
-            priority
-            className="h-12 w-auto object-contain sm:h-14"
+        {/* Animated Nasim's Wordmark with Warm Hearth Ember Aura & Subtle Gold Light Sweep */}
+        <div className="relative mx-auto inline-flex items-center justify-center px-6 py-3">
+          <div
+            aria-hidden="true"
+            className="nasims-ember-aura pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(201,150,59,0.42)_0%,rgba(200,90,50,0.22)_45%,transparent_72%)] blur-2xl"
           />
+          <div className="nasims-wordmark-enter relative overflow-hidden rounded-2xl px-2 py-1">
+            <Image
+              src="/images/nasims-wordmark.png"
+              alt="Nasim’s"
+              width={230}
+              height={70}
+              priority
+              className="relative z-10 h-14 w-auto object-contain drop-shadow-[0_6px_24px_rgba(201,150,59,0.28)] sm:h-16"
+            />
+            <span
+              aria-hidden="true"
+              className="nasims-gold-sweep pointer-events-none absolute inset-y-0 left-0 z-20 w-1/3 bg-gradient-to-r from-transparent via-[#E2B660]/35 to-transparent"
+            />
+          </div>
         </div>
 
-        <div className="mt-6 inline-flex items-center gap-1.5 rounded-full border border-[#E2B660]/40 bg-[#2B3529]/80 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-[#E2B660]">
+        <div className="mt-5 inline-flex items-center gap-1.5 rounded-full border border-[#E2B660]/40 bg-[#2B3529]/80 px-4 py-1.5 text-xs font-bold uppercase tracking-wider text-[#E2B660]">
           <Flame className="h-3.5 w-3.5 text-[#C85A32]" />
           Calgary’s Weekly Live-Fire High-Protein Drop
         </div>
@@ -81,7 +92,7 @@ export function ComingSoonCover({ headline, message }: ComingSoonCoverProps) {
 
         <p className="mx-auto mt-4 max-w-lg text-sm leading-relaxed text-[#F6F1E9]/85 sm:text-base">
           {message ||
-            "We’re putting the finishing touches on our weekly high-protein menu and Saturday afternoon drop experience. Join the VIP Early-Access List to be first in line when doors open."}
+            "We’re putting the finishing touches on our weekly high-protein menu and Saturday afternoon drop experience. Join the VIP Early-Access List to order 1 full hour before the public."}
         </p>
 
         {/* VIP Waitlist Capture Card */}
@@ -99,7 +110,7 @@ export function ComingSoonCover({ headline, message }: ComingSoonCoverProps) {
             <form onSubmit={handleSubmit} className="space-y-3">
               <div className="flex items-center gap-1.5 text-xs font-bold text-[#E2B660]">
                 <Sparkles className="h-4 w-4" />
-                Get VIP Launch Access (15 Minutes Early)
+                Get VIP Launch Access (1 Full Hour Early)
               </div>
               <div className="grid gap-2.5 sm:grid-cols-2">
                 <input

@@ -1,13 +1,12 @@
 /**
  * Generates a universal .ics calendar file for Apple Calendar, Google Calendar, and Outlook
- * reminding the customer 5 minutes before Nasim's Thursday 12:00 PM MST Weekly Drop.
+ * reminding the customer 1 hour early (VIP Access) before Nasim's 48-hour Weekly Drop opens.
  */
 export function downloadDropCalendarReminder(dropOpensAtIso: string, dropTitle: string) {
   const start = new Date(dropOpensAtIso);
-  // If configured date is already in the past, target the next upcoming Thursday 12:00 PM MST (19:00 UTC)
   const targetStart =
     Number.isNaN(start.getTime()) || start.getTime() < Date.now()
-      ? getNextThursdayNoonMst()
+      ? getNextWednesdayNoonMst()
       : start;
 
   const end = new Date(targetStart.getTime() + 30 * 60 * 1000);
@@ -23,13 +22,13 @@ export function downloadDropCalendarReminder(dropOpensAtIso: string, dropTitle: 
     `DTSTAMP:${fmt(new Date())}`,
     `DTSTART:${fmt(targetStart)}`,
     `DTEND:${fmt(end)}`,
-    `SUMMARY:Nasim's Calgary Weekly Drop Opens! (${dropTitle})`,
-    "DESCRIPTION:24-hour ordering window opens now at https://nasims.ca — high-protein 2-person Saturday boxes sell out fast!",
+    `SUMMARY:Nasim's Calgary 48-Hr Weekly Drop Opens! (${dropTitle})`,
+    "DESCRIPTION:48-hour ordering window opens at https://nasims.ca (VIP members get 1-hour early access at 11:00 AM MST) — high-protein 2-person Saturday boxes!",
     "URL:https://nasims.ca",
     "BEGIN:VALARM",
-    "TRIGGER:-PT15M",
+    "TRIGGER:-PT60M",
     "ACTION:DISPLAY",
-    "DESCRIPTION:Nasim's VIP Early Access opens now at https://nasims.ca!",
+    "DESCRIPTION:Nasim's VIP 1-Hour Early Access opens NOW at https://nasims.ca!",
     "END:VALARM",
     "END:VEVENT",
     "END:VCALENDAR",
@@ -39,23 +38,23 @@ export function downloadDropCalendarReminder(dropOpensAtIso: string, dropTitle: 
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = "nasims-thursday-drop-reminder.ics";
+  a.download = "nasims-weekly-drop-reminder.ics";
   a.click();
   URL.revokeObjectURL(url);
 }
 
-export function getNextThursdayNoonMst(): Date {
+export function getNextWednesdayNoonMst(): Date {
   const now = new Date();
-  // Thursday = 4, 12:00 PM MST = 19:00 UTC
+  // Wednesday = 3, 12:00 PM MST = 19:00 UTC (48 hours prior to Friday 12:00 PM MST close)
   const candidate = new Date(
     Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 19, 0, 0)
   );
   const day = candidate.getUTCDay();
-  let daysUntilThu = (4 - day + 7) % 7;
-  if (daysUntilThu === 0 && candidate.getTime() <= now.getTime()) {
-    daysUntilThu = 7;
+  let daysUntilWed = (3 - day + 7) % 7;
+  if (daysUntilWed === 0 && candidate.getTime() <= now.getTime()) {
+    daysUntilWed = 7;
   }
-  candidate.setUTCDate(candidate.getUTCDate() + daysUntilThu);
+  candidate.setUTCDate(candidate.getUTCDate() + daysUntilWed);
   return candidate;
 }
 

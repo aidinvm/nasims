@@ -32,7 +32,7 @@ export async function POST(req: NextRequest) {
         vipNumber: subscriber.vip_number,
         totalWaitlist,
         emailSent,
-        message: `You're locked in as VIP #${subscriber.vip_number}. Watch for your 15-minute early-access link Thursday at 11:45 AM MST.`,
+        message: `You're locked in as VIP #${subscriber.vip_number}. Watch for your 1-hour early-access link Wednesday at 11:00 AM MST.`,
       },
       { status: 201 }
     );

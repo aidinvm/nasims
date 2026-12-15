@@ -23,8 +23,8 @@ const initialDrop: DropConfig = {
   title: "Batch #01 — Saturday Afternoon Drop",
   drop_number: 1,
   status: "LIVE",
-  drop_opens_at: "2026-12-17T19:00:00Z",
-  drop_closes_at: "2026-12-18T19:00:00Z",
+  drop_opens_at: "2026-12-16T19:00:00Z", // Wed 12:00 PM MST (48h window)
+  drop_closes_at: "2026-12-18T19:00:00Z", // Fri 12:00 PM MST
   service_date: "2026-12-19T19:30:00Z",
   service_date_label: "Saturday, Dec 19",
   pickup_location_label: "Permitted Calgary Kitchen • 16 Ave & Centre St N",
@@ -602,10 +602,10 @@ export async function reserveAndCreateOrder(input: CreateOrderInput): Promise<{
         ok: false,
         error:
           windowCheck.state === "UPCOMING"
-            ? "Ordering isn't open yet! Our 24-hour window opens Thursday at 12:00 PM MST. Join the VIP list for 11:45 AM early access."
+            ? "Ordering isn't open yet! Our 48-hour pre-order window opens Wednesday at 12:00 PM MST (11:00 AM for VIPs)."
             : windowCheck.state === "SOLD_OUT"
-            ? "This week's batch is completely sold out. Join the VIP list for next Thursday!"
-            : "This week's 24-hour ordering window has closed. Join the VIP list for next Thursday's drop!",
+            ? "This week's batch is completely sold out. Join the VIP list for next week!"
+            : "This week's 48-hour ordering window has closed. Join the VIP list for next week's drop!",
       };
     }
   }
