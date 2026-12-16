@@ -1065,10 +1065,10 @@ export function LandingClient({
           </div>
           <div className="flex flex-wrap items-center gap-4 text-xs font-medium">
             <a
-              href="mailto:vmnasims@gmail.com"
+              href="mailto:hello@nasims.ca"
               className="text-[#F6F1E9]/85 transition hover:text-[#E2B660]"
             >
-              vmnasims@gmail.com
+              hello@nasims.ca
             </a>
             <span className="text-[#F6F1E9]/25">•</span>
             <span className="text-[#F6F1E9]/60">© {new Date().getFullYear()} Nasim’s Calgary</span>

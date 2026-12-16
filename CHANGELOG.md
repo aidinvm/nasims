@@ -17,6 +17,9 @@ Every production deployment to **https://nasims.ca** is tracked with an annotate
 
 ## Releases
 
+### `v1.4.1` — 2026-12-15 (Branded Public Email `hello@nasims.ca`)
+- Updated all public-facing storefront, Coming Soon cover, and customer email reply-to addresses to **`hello@nasims.ca`** (forwarding automatically to `vmnasims@gmail.com` via Cloudflare Email Routing), keeping `vmnasims@gmail.com` private for `/admin` login and owner alerts.
+
 ### `v1.4.0` — 2026-12-15 (Animated Wordmark on Coming Soon Cover + 48-Hr Pre-Order Window & 1-Hr Early VIP Access)
 - **Animated Nasim's Wordmark:** Added cinematic entrance reveal, warm hearth-ember ambient glow, and subtle gold light sweep to Nasim's wordmark on `ComingSoonCover.tsx` (respects `prefers-reduced-motion`).
 - **48-Hour Pre-Order Window + 1-Hour Early VIP Access:** Expanded regular pre-orders to **48 hours** (**Wednesday 12:00 PM – Friday 12:00 PM MST**), with VIP Early-Access opening **1 full hour earlier (Wednesday 11:00 AM MST)** across storefront, `.ics` calendar alarm, emails, and cron scheduler.

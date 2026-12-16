@@ -1,8 +1,9 @@
 import { Order, WaitlistSubscriber } from "./types";
 
 const OWNER_EMAIL = process.env.CONTACT_EMAIL || "vmnasims@gmail.com";
+const PUBLIC_CONTACT_EMAIL = "hello@nasims.ca";
 const FROM_EMAIL =
-  process.env.AUTOMATION_FROM_EMAIL || "Nasim's Calgary <onboarding@resend.dev>";
+  process.env.AUTOMATION_FROM_EMAIL || "Nasim's Calgary <orders@nasims.ca>";
 
 export function isEmailConfigured(): boolean {
   return Boolean(process.env.RESEND_API_KEY?.trim());
@@ -29,7 +30,7 @@ async function sendResendEmail(params: {
       body: JSON.stringify({
         from: FROM_EMAIL,
         to: [params.to],
-        reply_to: params.replyTo || OWNER_EMAIL,
+        reply_to: params.replyTo || PUBLIC_CONTACT_EMAIL,
         subject: params.subject,
         html: params.html,
       }),
@@ -58,7 +59,7 @@ export async function sendWaitlistEmails(sub: WaitlistSubscriber): Promise<boole
       <p style="margin-top: 20px;">
         <a href="https://nasims.ca" style="display: inline-block; background: #C85A32; color: #FFFFFF; text-decoration: none; font-weight: 700; padding: 12px 20px; border-radius: 10px; font-size: 14px;">View This Week's Menu</a>
       </p>
-      <p style="font-size: 12px; color: #6A645E; margin-top: 24px;">Questions? Reply directly to this email (${OWNER_EMAIL}).</p>
+      <p style="font-size: 12px; color: #6A645E; margin-top: 24px;">Questions? Reply directly to this email (${PUBLIC_CONTACT_EMAIL}).</p>
     </div>
   `;
 

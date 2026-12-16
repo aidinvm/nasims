@@ -165,10 +165,10 @@ export function ComingSoonCover({ headline, message }: ComingSoonCoverProps) {
         <p className="mt-6 text-xs text-[#F6F1E9]/60">
           Calgary, Alberta • Permitted Food Service •{" "}
           <a
-            href="mailto:vmnasims@gmail.com"
+            href="mailto:hello@nasims.ca"
             className="text-[#E2B660] underline underline-offset-4"
           >
-            vmnasims@gmail.com
+            hello@nasims.ca
           </a>
         </p>
       </div>
