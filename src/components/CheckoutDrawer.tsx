@@ -366,7 +366,7 @@ export function CheckoutDrawer({
                 Your Saturday box is empty
               </h3>
               <p className="mt-1.5 max-w-xs text-sm text-[#6A645E]">
-                Add any 2-person high-protein box to lock in your Saturday pickup wave or Calgary
+                Add any shareable high-protein box to lock in your Saturday pickup wave or Calgary
                 zone delivery slot.
               </p>
               <button

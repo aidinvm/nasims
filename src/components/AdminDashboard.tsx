@@ -109,7 +109,7 @@ const IMAGE_PRESETS = [
   { label: "Square Pizza (Real)", url: "/images/nsm-02-square-pizza-real.jpg" },
   { label: "Baked Rigatoni (Real)", url: "/images/nsm-03-baked-rigatoni-real.jpg" },
   { label: "Tiramisu Scoop (Real)", url: "/images/nsm-04-tiramisu-real.jpg" },
-  { label: "Flatbread Tear (Real)", url: "/images/nsm-05-flatbread-tear-real.jpg" },
+  { label: "Fantasy Bread Tear (Real)", url: "/images/nsm-05-flatbread-tear-real.jpg" },
   { label: "Protein Cup (Real)", url: "/images/nsm-06-protein-cup-real.jpg" },
   { label: "Sauce Duo (Real)", url: "/images/nsm-07-sauce-duo-real.jpg" },
 ];
@@ -1965,7 +1965,7 @@ export function AdminDashboard() {
                     onChange={(e) => setMCategory(e.target.value as MenuCategory)}
                     className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
                   >
-                    <option value="MAIN_BOX">2-Person Main Box</option>
+                    <option value="MAIN_BOX">Shareable Main Box (Feeds 2–4)</option>
                     <option value="ADD_ON">Bread / Extra Protein</option>
                     <option value="DESSERT">Dessert</option>
                   </select>

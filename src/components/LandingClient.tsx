@@ -40,8 +40,8 @@ interface LandingClientProps {
 function buildFaqs(weeklyBoxCap: number, startingPerPerson: string) {
   return [
     {
-      q: "How big is each box? Does it really feed 2 people?",
-      a: `Yes. Every Main Box packs 102g–112g of clean protein (about 51g–56g per person) with generous sides — priced from $${startingPerPerson} per person and built to satisfy two hungry adults or give one athlete two full high-protein meals.`,
+      q: "How many people does each box feed?",
+      a: `Every Bowl and Baked Rigatoni tray feeds 2 generously (51g–54g protein per person), and our huge 10×18 Crispy Square Pan Pizza easily feeds 4 — priced from $${startingPerPerson} per person and built for couples, families, or high-protein meal prep.`,
     },
     {
       q: "Is your beef and chicken Halal?",
@@ -140,7 +140,7 @@ export function LandingClient({
   const weeklyBoxCap = Math.max(1, drop.weekly_box_cap || 60);
   const startingPerPerson = useMemo(() => {
     const mains = menu.filter((m) => m.category === "MAIN_BOX" && m.is_active);
-    if (!mains.length) return "17.00";
+    if (!mains.length) return "10.50";
     const lowest = Math.min(
       ...mains.map((m) => m.base_price / Math.max(1, m.servings_per_box))
     );
@@ -389,7 +389,7 @@ export function LandingClient({
             </h1>
 
             <p className="max-w-xl text-base leading-relaxed text-[#F6F1E9]/90 sm:text-lg">
-              2-person shareable boxes packed with{" "}
+              Shareable boxes (feeding 2–4) packed with{" "}
               <strong className="font-semibold text-white">102g–112g of clean protein</strong>{" "}
               starting at <strong className="font-semibold text-white">${startingPerPerson} / person</strong>.
               Pre-order during our <strong className="font-semibold text-white">48-hour window</strong>{" "}
@@ -500,7 +500,7 @@ export function LandingClient({
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Check className="h-4 w-4 text-[#E2B660]" />
-                From ${startingPerPerson} / Person (Feeds 2)
+                From ${startingPerPerson} / Person (Feeds 2–4)
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Check className="h-4 w-4 text-[#E2B660]" />
@@ -579,7 +579,7 @@ export function LandingClient({
                 3 Hot Mains. Mom’s Dessert. Real Macros.
               </h2>
               <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#F6F1E9]/80 sm:text-base">
-                Every main box feeds two generously (from{" "}
+                Generous shareable boxes feeding 2–4 people (from{" "}
                 <strong className="text-white">${startingPerPerson} / person</strong>) and every calorie count is
                 verified against exact macro math (<span className="tabular-nums">4P + 4C + 9F</span>).
               </p>
@@ -592,7 +592,7 @@ export function LandingClient({
                   { id: "ALL", label: `Full Menu (${menu.length})` },
                   { id: "MAIN_BOX", label: "3 Hot Mains" },
                   { id: "DESSERT", label: "Mom’s Dessert" },
-                  { id: "ADD_ON", label: "Flatbread, Protein & Dip" },
+                  { id: "ADD_ON", label: "Fantasy Bread, Protein & Dip" },
                 ] as const
               ).map((tab) => (
                 <button
@@ -870,7 +870,7 @@ export function LandingClient({
             <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[#1F1D1B] shadow-2xl lg:col-span-6">
               <Image
                 src="/images/the-kitchen-family.jpg"
-                alt="Mom and Dad in the Nasim's Calgary kitchen holding warm blistered flatbread"
+                alt="Mom and Dad in the Nasim's Calgary kitchen holding warm blistered fantasy bread"
                 fill
                 className="object-cover object-center"
                 sizes="(max-width: 1024px) 100vw, 540px"
@@ -1034,7 +1034,7 @@ export function LandingClient({
               </h3>
               <p className="mt-1.5 text-sm text-[#F6F1E9]/80">
                 Corporate lunches, hockey & gym teams, and Calgary family gatherings — full trays
-                of Charred Beef & Saffron Chicken, Baked Rigatoni, Flatbread, and Tiramisu (Halal
+                of Charred Beef & Saffron Chicken, Baked Rigatoni, Fantasy Bread, and Tiramisu (Halal
                 available).
               </p>
             </div>

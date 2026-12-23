@@ -23,7 +23,7 @@ export function downloadDropCalendarReminder(dropOpensAtIso: string, dropTitle: 
     `DTSTART:${fmt(targetStart)}`,
     `DTEND:${fmt(end)}`,
     `SUMMARY:Nasim's Calgary 48-Hr Weekly Drop Opens! (${dropTitle})`,
-    "DESCRIPTION:48-hour ordering window opens at https://nasims.ca (VIP members get 1-hour early access at 11:00 AM MST) — high-protein 2-person Saturday boxes!",
+    "DESCRIPTION:48-hour ordering window opens at https://nasims.ca (VIP members get 1-hour early access at 11:00 AM MST) — shareable high-protein Saturday boxes!",
     "URL:https://nasims.ca",
     "BEGIN:VALARM",
     "TRIGGER:-PT60M",

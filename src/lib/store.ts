@@ -96,7 +96,7 @@ export const LAUNCH_MENU_V2: MenuItem[] = [
     carbs_grams: 116,
     fat_grams: 48,
     calories: 1344, // 4(112) + 4(116) + 9(48) = 448 + 464 + 432 = 1,344
-    servings_per_box: 2,
+    servings_per_box: 4,
     vessel_type: "SQUARE_BOX",
     vessel_label: "Matte Square Pizza Box",
     prep_weights_grams: {
@@ -183,11 +183,11 @@ export const LAUNCH_MENU_V2: MenuItem[] = [
   {
     id: "item-nsm-05",
     sku: "NSM-05",
-    name: "Mama’s Hearth Flatbread Twin-Pack",
-    slug: "mamas-hearth-flatbread-twin-pack",
-    tagline: "2 Warm Blistered Flatbread Loaves (Mom’s Lane)",
+    name: "Mama’s Hearth Fantasy Bread Twin-Pack",
+    slug: "mamas-hearth-fantasy-bread-twin-pack",
+    tagline: "2 Warm Blistered Fantasy Bread Loaves (Mom’s Lane)",
     description:
-      "Two fresh hearth-baked blistered flatbread loaves brushed with extra-virgin olive oil and flaky sea salt. Built for tearing and dipping into baked rigatoni or garlic-herb yogurt.",
+      "Two fresh hearth-baked blistered fantasy bread loaves brushed with extra-virgin olive oil and flaky sea salt. Built for tearing and dipping into baked rigatoni or garlic-herb yogurt.",
     category: "ADD_ON",
     base_price: 9,
     protein_grams: 18,
@@ -198,7 +198,7 @@ export const LAUNCH_MENU_V2: MenuItem[] = [
     vessel_type: "KRAFT_BREAD_BAG",
     vessel_label: "Kraft Bread Bag",
     prep_weights_grams: {
-      "Hearth Flatbread Loaf": 2,
+      "Hearth Fantasy Bread Loaf": 2,
     },
     reheating_instructions:
       "Warm directly on a 425°F oven rack for 3 minutes for a crackling blistered crust.",
@@ -251,7 +251,7 @@ export const LAUNCH_MENU_V2: MenuItem[] = [
     slug: "house-sauce-spice-duo",
     tagline: "Garlic-Herb Cucumber Yogurt + Charred Chili Oil (2 × 2 oz)",
     description:
-      "Cool, bright garlic-herb cucumber yogurt (mast-o-khiar) paired with warm charred chili oil — customize your dip and heat level on any bowl, pizza, or flatbread.",
+      "Cool, bright garlic-herb cucumber yogurt (mast-o-khiar) paired with warm charred chili oil — customize your dip and heat level on any bowl, pizza, or fantasy bread.",
     category: "ADD_ON",
     base_price: 3,
     protein_grams: 4,

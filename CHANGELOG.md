@@ -17,6 +17,10 @@ Every production deployment to **https://nasims.ca** is tracked with an annotate
 
 ## Releases
 
+### `v2.1.2` — 2026-12-23 (Fantasy Bread Rename & 4-Person 10×18 Square Pan Pizza Anchor at $10.50/person)
+- **Renamed Flatbread → Fantasy Bread:** Updated `NSM-05` (`Mama’s Hearth Fantasy Bread Twin-Pack`), `NSM-07` sauce duo description, category filter tab (`Fantasy Bread, Protein & Dip`), catering copy, kitchen portrait alt text, and admin image preset labels across `src/` and live DB.
+- **Updated `NSM-02` 10×18 Crispy Square Pan Pizza to `Feeds 4`:** Adjusted `servings_per_box` from `2 → 4` (`$42 / 4 = $10.50 / person`), dynamically updating the storefront's advertised starting per-person anchor (`from $10.50 / person`) across Hero, Trust Strip, Menu Header, FAQ, and SEO `<meta>`/`og:`/`twitter:` tags.
+
 ### `v2.1.1` — 2026-12-23 (Margin-Protected Calgary Pricing Update & Dynamic Per-Person Anchors)
 - **Updated All 7 Launch Menu Prices & Free-Delivery Threshold:** `NSM-01` Kabab Bowl `$31 → $34` (`$17/person`), `NSM-02` Square Pan Pizza `$39 → $42` (`$21/person`), `NSM-03` Baked Rigatoni `$34 → $36` (`$18/person`), `NSM-04` Espresso Tiramisu `$14 → $15`, `NSM-05` Flatbread Twin-Pack `$8 → $9`, `NSM-06` Extra 200g Protein Cup `$15 → $16`, `NSM-07` House Sauce Duo `$2 → $3`, and Free Delivery Threshold `$75 → $85`.
 - **Dynamic Storefront Price Anchor:** Hero, Trust Strip, Menu subheading, and FAQ in `LandingClient.tsx` now dynamically compute the lowest Main Box per-person price directly from live menu data (no hardcoded `$15.50` anywhere), and updated SEO `<meta>`/`og:`/`twitter:` tags in `layout.tsx` to `$17.00/person`.
