@@ -55,7 +55,7 @@ export const LAUNCH_MENU_V2: MenuItem[] = [
     slug: "charred-beef-saffron-chicken-bowl",
     tagline: "Flame-Grilled Medallions, Saffron Rice & Crispy Tahdig Sleeve",
     description:
-      "360g cooked flame-grilled beef medallions and saffron-marinated chicken over fragrant basmati rice, roasted tomatoes, and sumac onions — with crispy golden saffron rice crust (tahdig) packed in a separate dry sleeve so it stays crunchy.",
+      "Flame-grilled Alberta beef medallions and saffron-marinated chicken over fragrant basmati rice, roasted tomatoes, and sumac onions — with crispy golden saffron rice crust (tahdig) packed in a separate dry sleeve so it stays crunchy.",
     category: "MAIN_BOX",
     base_price: 34,
     protein_grams: 102,
@@ -89,7 +89,7 @@ export const LAUNCH_MENU_V2: MenuItem[] = [
     slug: "crispy-square-pan-pizza",
     tagline: "Caramelized Crispy Cheese Edges & Whipped Ricotta",
     description:
-      "Thick, airy golden-edged square pan pizza par-baked so the crust snaps crisp in your oven, loaded with 250g flame-grilled Alberta sirloin or saffron chicken, creamy whipped ricotta dollops, bright tomato sauce, and fresh basil.",
+      "Thick, airy golden-edged 10×18 square pan pizza par-baked so the crust snaps crisp in your oven, loaded with flame-grilled Alberta sirloin or saffron chicken, creamy whipped ricotta dollops, bright tomato sauce, and fresh basil.",
     category: "MAIN_BOX",
     base_price: 42,
     protein_grams: 112,
@@ -123,7 +123,7 @@ export const LAUNCH_MENU_V2: MenuItem[] = [
     slug: "baked-rigatoni-protein-tray",
     tagline: "2.2 lb Oven-Baked High-Protein Rigatoni & Ricotta Cream",
     description:
-      "2.2 lb bubbling high-protein rigatoni baked in slow-simmered roasted tomato & whipped ricotta cream, stacked with 280g flame-charred beef or chicken, fresh basil, and melted mozzarella. Holds heat better than anything on earth.",
+      "2.2 lb bubbling high-protein rigatoni baked in slow-simmered roasted tomato & whipped ricotta cream, stacked with flame-charred Alberta beef or chicken, fresh basil, and melted mozzarella. Holds heat better than anything on earth.",
     category: "MAIN_BOX",
     base_price: 36,
     protein_grams: 108,

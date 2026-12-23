@@ -17,6 +17,10 @@ Every production deployment to **https://nasims.ca** is tracked with an annotate
 
 ## Releases
 
+### `v2.2.1` — 2026-12-23 (Cleaner Main Dish Descriptions & High-Impact Protein Macro Callouts)
+- **Removed Gram Callouts from Main Dish Descriptions:** Dropped `"360g cooked"`, `"250g"`, and `"280g"` from customer-facing descriptions on `NSM-01`, `NSM-02`, and `NSM-03` (keeping internal kitchen prep sheet weights intact) so verified protein macros take center stage.
+- **Bigger, Bolder First-Sight Protein Callouts:** Upgraded the top-left card protein badge (`text-base sm:text-lg font-black`) and added a bold burnt-terracotta hero protein pill (`text-xl sm:text-2xl font-black`) inside every card's macro bar in `LandingClient.tsx`.
+
 ### `v2.2.0` — 2026-12-23 (Inline Pickup Location Editor, Precision USDA Macro Calculator, Tiramisu & Protein+Mushroom Cup Updates)
 - **Tiramisu (`NSM-04`):** Removed `"Greek-yogurt"` from tagline and description (`Lighter Whipped Mascarpone Cream`).
 - **Extra Grilled Protein & Mushroom Cup (`NSM-06`):** Added seared garlic cremini mushrooms alongside flame-grilled AAA sirloin / saffron chicken (`63g P / 5g C / 13g F = 389 kcal` exact Atwater math) and removed clunky `"Cooked Weight"` customer-facing tagline.
