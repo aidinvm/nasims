@@ -944,7 +944,7 @@ export function LandingClient({
                 Permitted Calgary Commercial Kitchen Pickup
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-[#3D3935]">
-                Convenient central-north pickup near <strong>16 Ave & Centre St N</strong>. Choose
+                Convenient pickup at <strong>{drop.pickup_location_label}</strong>. Choose
                 between two dedicated Saturday waves so your food never sits:
               </p>
               <div className="mt-4 grid gap-2 sm:grid-cols-2">
@@ -970,17 +970,17 @@ export function LandingClient({
                   <Truck className="h-5 w-5" />
                 </div>
                 <span className="rounded-full bg-[#C9963B]/20 px-3 py-1 text-xs font-bold text-[#7A5413]">
-                  $7 Flat • Free $75+
+                  ${drop.flat_delivery_fee} Flat • Free ${drop.free_delivery_threshold}+
                 </span>
               </div>
               <h3 className="mt-5 text-xl font-bold">Calgary Zone-Batched Delivery</h3>
               <p className="mt-2 text-sm leading-relaxed text-[#3D3935]">
                 Direct Saturday drop-off across Calgary <strong>T2 & T3</strong> postal codes.
-                Strictly capped at <strong>15 route stops per drop</strong> so every insulated bag
+                Strictly capped at <strong>{drop.max_delivery_stops} route stops per drop</strong> so every insulated bag
                 arrives hot — with a live text ETA 20 minutes before arrival.
               </p>
               <p className="mt-4 rounded-xl bg-[#F6F1E9] p-3 text-xs font-medium text-[#3D3935]">
-                Order $75+ (e.g., two main boxes + Mom’s tiramisu) and Saturday delivery is{" "}
+                Order ${drop.free_delivery_threshold}+ (e.g., two main boxes + Mom’s tiramisu) and Saturday delivery is{" "}
                 <strong>automatically FREE</strong>.
               </p>
             </div>
@@ -993,7 +993,7 @@ export function LandingClient({
               <div>
                 <h4 className="text-sm font-bold">Protein first. Real cuts. Zero fillers.</h4>
                 <p className="mt-1 text-xs leading-relaxed text-[#3D3935]">
-                  Generous cooked weights of AAA Alberta beef, saffron chicken, and whipped ricotta
+                  Generous portions of AAA Alberta beef, saffron chicken, and whipped ricotta
                   — verified to exact macro math.
                 </p>
               </div>

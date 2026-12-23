@@ -496,8 +496,8 @@ export function CheckoutDrawer({
                               : "text-[#6A645E]"
                           }`}
                         >
-                          Lunch wave (12:30–2:30 PM) or Dinner wave (4:30–6:30 PM) • 16 Ave &
-                          Centre St N
+                          Lunch (12:30–2:30 PM) or Dinner (4:30–6:30 PM) •{" "}
+                          {drop.pickup_location_label}
                         </p>
                       </div>
                     </div>

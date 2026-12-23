@@ -17,6 +17,12 @@ Every production deployment to **https://nasims.ca** is tracked with an annotate
 
 ## Releases
 
+### `v2.2.0` — 2026-12-23 (Inline Pickup Location Editor, Precision USDA Macro Calculator, Tiramisu & Protein+Mushroom Cup Updates)
+- **Tiramisu (`NSM-04`):** Removed `"Greek-yogurt"` from tagline and description (`Lighter Whipped Mascarpone Cream`).
+- **Extra Grilled Protein & Mushroom Cup (`NSM-06`):** Added seared garlic cremini mushrooms alongside flame-grilled AAA sirloin / saffron chicken (`63g P / 5g C / 13g F = 389 kcal` exact Atwater math) and removed clunky `"Cooked Weight"` customer-facing tagline.
+- **Editable Pickup Location Everywhere:** Added inline Quick Pickup Location editors on `/admin` Overview and Calendar tabs, and replaced all hardcoded `16 Ave & Centre St N` strings in `LandingClient.tsx`, `CheckoutDrawer.tsx`, and Google Maps route origin with live `drop.pickup_location_label` (plus dynamic `$85+` free delivery threshold and delivery stop cap).
+- **Precision Macro & Calorie Auto-Calculation Engine (`src/lib/nutrition.ts`):** Added real-time `Auto` Atwater calorie sync (`4P + 4C + 9F`, 0 kcal variance), live per-person & `% P/% C/% F` + `g protein/$1` telemetry, server-side calorie auto-sync, and a built-in **USDA Recipe Ingredient Calculator** (supporting both Cooked g and Raw g with real cooking-yield shrinkage conversion!) inside the `/admin` Menu Dish Editor.
+
 ### `v2.1.2` — 2026-12-23 (Fantasy Bread Rename & 4-Person 10×18 Square Pan Pizza Anchor at $10.50/person)
 - **Renamed Flatbread → Fantasy Bread:** Updated `NSM-05` (`Mama’s Hearth Fantasy Bread Twin-Pack`), `NSM-07` sauce duo description, category filter tab (`Fantasy Bread, Protein & Dip`), catering copy, kitchen portrait alt text, and admin image preset labels across `src/` and live DB.
 - **Updated `NSM-02` 10×18 Crispy Square Pan Pizza to `Feeds 4`:** Adjusted `servings_per_box` from `2 → 4` (`$42 / 4 = $10.50 / person`), dynamically updating the storefront's advertised starting per-person anchor (`from $10.50 / person`) across Hero, Trust Strip, Menu Header, FAQ, and SEO `<meta>`/`og:`/`twitter:` tags.

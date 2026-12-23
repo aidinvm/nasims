@@ -155,9 +155,9 @@ export const LAUNCH_MENU_V2: MenuItem[] = [
     sku: "NSM-04",
     name: "Lighter Espresso Tiramisu Tray",
     slug: "lighter-espresso-tiramisu-tray",
-    tagline: "Mom’s Signature Shareable Tray • Greek-Yogurt & Mascarpone Cream",
+    tagline: "Mom’s Signature Shareable Tray • Lighter Whipped Mascarpone Cream",
     description:
-      "Two generous shareable squares crafted by Mom with velvety Greek-yogurt & mascarpone espresso cream, dark-roast soaked biscuits, and Dutch cocoa dusting. Rich, creamy, and noticeably lighter.",
+      "Two generous shareable squares crafted by Mom with velvety whipped mascarpone espresso cream, dark-roast soaked biscuits, and Dutch cocoa dusting. Rich, creamy, and noticeably lighter.",
     category: "DESSERT",
     base_price: 15,
     protein_grams: 22,
@@ -214,22 +214,23 @@ export const LAUNCH_MENU_V2: MenuItem[] = [
   {
     id: "item-nsm-06",
     sku: "NSM-06",
-    name: "Extra 200g Grilled Protein Cup",
-    slug: "extra-200g-grilled-protein-cup",
-    tagline: "Cooked Weight • Best $/g Protein Boost on the Menu",
+    name: "Extra Grilled Protein & Mushroom Cup",
+    slug: "extra-grilled-protein-mushroom-cup",
+    tagline: "Flame-Grilled Beef or Chicken + Seared Garlic Mushrooms",
     description:
-      "A clean 200g (cooked weight) side cup of live-fire AAA Alberta sirloin cubes, saffron chicken, or half & half. Effortlessly push any shareable box past 155g total protein.",
+      "A generous 12 oz side cup stacked with flame-grilled AAA Alberta sirloin cubes, saffron chicken (or half & half), and flame-seared garlic cremini mushrooms. Effortlessly push any shareable box past 165g total protein.",
     category: "ADD_ON",
     base_price: 16,
-    protein_grams: 56,
-    carbs_grams: 2,
-    fat_grams: 10,
-    calories: 322, // 4(56) + 4(2) + 9(10) = 224 + 8 + 90 = 322
+    protein_grams: 63,
+    carbs_grams: 5,
+    fat_grams: 13,
+    calories: 389, // 4(63) + 4(5) + 9(13) = 252 + 20 + 117 = 389 (200g grilled meat + 75g seared cremini mushrooms w/ EVOO)
     servings_per_box: 2,
     vessel_type: "KRAFT_12OZ_CUP",
     vessel_label: "12 oz Kraft Side Cup",
     prep_weights_grams: {
-      "Extra Grilled Protein Cooked (g)": 200,
+      "Extra Grilled Protein (g)": 200,
+      "Seared Garlic Cremini Mushrooms (g)": 75,
     },
     reheating_instructions:
       "Ready to eat hot right away, or warm in a hot skillet for 60 seconds.",

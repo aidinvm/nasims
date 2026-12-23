@@ -6,6 +6,7 @@ import Image from "next/image";
 import {
   Archive,
   ArrowLeft,
+  Calculator,
   Calendar,
   CheckCircle2,
   ChefHat,
@@ -16,6 +17,7 @@ import {
   EyeOff,
   LayoutDashboard,
   LogOut,
+  MapPin,
   Navigation,
   Package,
   Pencil,
@@ -44,6 +46,13 @@ import {
   PickupSlot,
 } from "@/lib/types";
 import { getEffectiveStoreState } from "@/lib/dropWindow";
+import {
+  calculateExactCalories,
+  computeMacroAnalytics,
+  computeRecipeMacros,
+  RecipeLineInput,
+  USDA_INGREDIENT_DB,
+} from "@/lib/nutrition";
 
 interface PeriodStat {
   orderCount: number;
@@ -169,6 +178,7 @@ export function AdminDashboard() {
   const [newDropStatus, setNewDropStatus] = useState<DropStatus>("WAITLIST");
   const [newDropMakeActive, setNewDropMakeActive] = useState(false);
   const [quickBoxCap, setQuickBoxCap] = useState<number>(60);
+  const [quickPickupLocation, setQuickPickupLocation] = useState<string>("");
 
   // Pickup Slot add form
   const [newSlotLabel, setNewSlotLabel] = useState("");
@@ -206,7 +216,15 @@ export function AdminDashboard() {
   const [mProtein, setMProtein] = useState(95);
   const [mCarbs, setMCarbs] = useState(65);
   const [mFat, setMFat] = useState(35);
-  const [mCalories, setMCalories] = useState(1100);
+  const [mCalories, setMCalories] = useState(955);
+  const [mAutoCalcCal, setMAutoCalcCal] = useState(true);
+  const [showRecipeCalc, setShowRecipeCalc] = useState(false);
+  const [recipeLines, setRecipeLines] = useState<RecipeLineInput[]>([
+    { ingredientId: "sirloin", grams: 100, basis: "COOKED" },
+    { ingredientId: "chicken_breast", grams: 100, basis: "COOKED" },
+    { ingredientId: "cremini_mushrooms", grams: 75, basis: "COOKED" },
+    { ingredientId: "olive_oil", grams: 4, basis: "COOKED" },
+  ]);
   const [mServings, setMServings] = useState(2);
   const [mVessel, setMVessel] = useState("Vented Heat-Retaining Box");
   const [mImage, setMImage] = useState("/images/nsm-01-kabab-bowl-real.jpg");
@@ -239,6 +257,7 @@ export function AdminDashboard() {
       const snap = (await res.json()) as AdminSnapshot;
       setData(snap);
       setQuickBoxCap(snap.drop.weekly_box_cap || 60);
+      setQuickPickupLocation(snap.drop.pickup_location_label || "");
       setNewOrdSlotId((prev) => {
         if (prev && snap.slots.some((sl) => sl.id === prev)) return prev;
         const s = snap.slots.find((sl) => sl.drop_id === snap.active_drop_id) || snap.slots[0];
@@ -272,6 +291,9 @@ export function AdminDashboard() {
       setData(json);
       if (json?.drop?.weekly_box_cap) {
         setQuickBoxCap(json.drop.weekly_box_cap);
+      }
+      if (json?.drop?.pickup_location_label) {
+        setQuickPickupLocation(json.drop.pickup_location_label);
       }
       showToast(successMsg, "ok");
       return true;
@@ -381,12 +403,32 @@ export function AdminDashboard() {
 
   const googleMapsRouteUrl = useMemo(() => {
     if (!deliveryOrders.length) return "#";
-    const origin = encodeURIComponent("16 Ave NW & Centre St N, Calgary, AB");
+    const origin = encodeURIComponent(
+      `${currentDropObj?.pickup_location_label || "16 Ave NW & Centre St N"}, Calgary, AB`
+    );
     const stops = deliveryOrders
       .map((o) => encodeURIComponent(`${o.delivery_address}, Calgary, AB`))
       .join("/");
     return `https://www.google.com/maps/dir/${origin}/${stops}`;
-  }, [deliveryOrders]);
+  }, [deliveryOrders, currentDropObj]);
+
+  const liveMacroAnalytics = useMemo(
+    () =>
+      computeMacroAnalytics({
+        protein: mProtein,
+        carbs: mCarbs,
+        fat: mFat,
+        calories: mAutoCalcCal ? calculateExactCalories(mProtein, mCarbs, mFat) : mCalories,
+        servings: mServings,
+        price: mPrice,
+      }),
+    [mProtein, mCarbs, mFat, mCalories, mAutoCalcCal, mServings, mPrice]
+  );
+
+  const liveRecipeSummary = useMemo(
+    () => computeRecipeMacros(recipeLines),
+    [recipeLines]
+  );
 
   function openNewDropModal() {
     if (!data) return;
@@ -453,7 +495,9 @@ export function AdminDashboard() {
     setMProtein(95);
     setMCarbs(65);
     setMFat(35);
-    setMCalories(1100);
+    setMCalories(calculateExactCalories(95, 65, 35));
+    setMAutoCalcCal(true);
+    setShowRecipeCalc(false);
     setMServings(2);
     setMVessel("Vented Heat-Retaining Box");
     setMImage("/images/nsm-01-kabab-bowl-real.jpg");
@@ -480,6 +524,10 @@ export function AdminDashboard() {
     setMCarbs(item.carbs_grams);
     setMFat(item.fat_grams);
     setMCalories(item.calories);
+    setMAutoCalcCal(
+      item.calories === calculateExactCalories(item.protein_grams, item.carbs_grams, item.fat_grams)
+    );
+    setShowRecipeCalc(false);
     setMServings(item.servings_per_box);
     setMVessel(item.vessel_label);
     setMImage(item.image_url);
@@ -507,10 +555,17 @@ export function AdminDashboard() {
           base_price: Number(mPrice),
           initial_cap: Number(mCap),
           sold_qty: Number(mSold),
-          protein_grams: Number(mProtein),
-          carbs_grams: Number(mCarbs),
-          fat_grams: Number(mFat),
-          calories: Number(mCalories),
+          protein_grams: Math.round(Number(mProtein)),
+          carbs_grams: Math.round(Number(mCarbs)),
+          fat_grams: Math.round(Number(mFat)),
+          calories: mAutoCalcCal
+            ? calculateExactCalories(
+                Math.round(Number(mProtein)),
+                Math.round(Number(mCarbs)),
+                Math.round(Number(mFat))
+              )
+            : Math.round(Number(mCalories)),
+          auto_calc_calories: mAutoCalcCal,
           servings_per_box: Number(mServings),
           vessel_label: mVessel,
           image_url: mImage,
@@ -1022,6 +1077,42 @@ export function AdminDashboard() {
                   </div>
                 </div>
 
+                {/* Quick Editable Pickup Location Control */}
+                <div className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] p-3.5 space-y-2">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-[#E2B660]">
+                    <MapPin className="h-3.5 w-3.5" />
+                    <span>Pickup Location (Live on Site, Checkout &amp; Emails)</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      value={quickPickupLocation}
+                      onChange={(e) => setQuickPickupLocation(e.target.value)}
+                      placeholder="e.g. Permitted Calgary Kitchen • 16 Ave & Centre St N"
+                      className="min-w-[220px] flex-1 rounded-xl border border-[#F6F1E9]/20 bg-[#2B3529] px-3 py-1.5 text-xs font-medium text-[#F6F1E9] outline-none focus:border-[#E2B660]"
+                    />
+                    <button
+                      type="button"
+                      disabled={busy || !quickPickupLocation.trim()}
+                      onClick={() =>
+                        runAction(
+                          {
+                            action: "UPDATE_DROP_PERIOD",
+                            drop: {
+                              id: data.active_drop_id,
+                              pickup_location_label: quickPickupLocation.trim(),
+                            },
+                          },
+                          "Updated pickup location across storefront, checkout & emails!"
+                        )
+                      }
+                      className="inline-flex items-center gap-1 rounded-xl bg-[#E2B660] px-3.5 py-1.5 text-xs font-bold text-[#1F1D1B] hover:bg-[#C9963B] disabled:opacity-50"
+                    >
+                      <Save className="h-3.5 w-3.5" /> Save Location
+                    </button>
+                  </div>
+                </div>
+
                 <div>
                   <p className="mb-2 text-xs font-semibold text-[#F6F1E9]/75">
                     Quick Storefront Status Switch:
@@ -1388,11 +1479,42 @@ export function AdminDashboard() {
               })}
             </div>
 
-            {/* SATURDAY AFTERNOON PICKUP SLOTS FOR SELECTED DROP */}
+            {/* SATURDAY AFTERNOON PICKUP SLOTS & LOCATION FOR SELECTED DROP */}
             <div className="space-y-4 rounded-2xl border border-[#F6F1E9]/10 bg-[#2B3529] p-5">
-              <h3 className="text-lg font-extrabold">
-                Pickup Slots for {currentDropObj.service_date_label}
-              </h3>
+              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                <h3 className="text-lg font-extrabold">
+                  Pickup Location &amp; Slots for {currentDropObj.service_date_label}
+                </h3>
+                <div className="flex flex-wrap items-center gap-2">
+                  <MapPin className="h-4 w-4 text-[#E2B660]" />
+                  <input
+                    type="text"
+                    value={quickPickupLocation}
+                    onChange={(e) => setQuickPickupLocation(e.target.value)}
+                    placeholder="Pickup address / commercial kitchen label"
+                    className="min-w-[260px] rounded-xl border border-[#F6F1E9]/20 bg-[#1F1D1B] px-3 py-1.5 text-xs outline-none focus:border-[#E2B660]"
+                  />
+                  <button
+                    type="button"
+                    disabled={busy || !quickPickupLocation.trim()}
+                    onClick={() =>
+                      runAction(
+                        {
+                          action: "UPDATE_DROP_PERIOD",
+                          drop: {
+                            id: currentDropObj.id,
+                            pickup_location_label: quickPickupLocation.trim(),
+                          },
+                        },
+                        `Saved pickup location for ${currentDropObj.service_date_label}!`
+                      )
+                    }
+                    className="inline-flex items-center gap-1 rounded-xl bg-[#E2B660] px-3 py-1.5 text-xs font-bold text-[#1F1D1B] hover:bg-[#C9963B]"
+                  >
+                    <Save className="h-3.5 w-3.5" /> Save Location
+                  </button>
+                </div>
+              </div>
               <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
                 {scopedSlots.length === 0 ? (
                   <p className="text-xs text-[#F6F1E9]/65 sm:col-span-2 lg:col-span-3">
@@ -1970,7 +2092,7 @@ export function AdminDashboard() {
                     <option value="DESSERT">Dessert</option>
                   </select>
                 </div>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
                   <div>
                     <label className="text-[11px] text-[#F6F1E9]/70">Price ($)</label>
                     <input
@@ -1979,6 +2101,17 @@ export function AdminDashboard() {
                       min={1}
                       value={mPrice}
                       onChange={(e) => setMPrice(Number(e.target.value))}
+                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-2.5 py-2 text-sm outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] text-[#F6F1E9]/70">Feeds (#)</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={20}
+                      value={mServings}
+                      onChange={(e) => setMServings(Math.max(1, Number(e.target.value)))}
                       className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-2.5 py-2 text-sm outline-none"
                     />
                   </div>
@@ -2006,9 +2139,14 @@ export function AdminDashboard() {
                     <label className="text-[11px] text-[#F6F1E9]/70">Protein (g)</label>
                     <input
                       type="number"
+                      step="0.5"
                       min={0}
                       value={mProtein}
-                      onChange={(e) => setMProtein(Number(e.target.value))}
+                      onChange={(e) => {
+                        const v = Math.max(0, Number(e.target.value));
+                        setMProtein(v);
+                        if (mAutoCalcCal) setMCalories(calculateExactCalories(v, mCarbs, mFat));
+                      }}
                       className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-2.5 py-2 text-sm outline-none"
                     />
                   </div>
@@ -2016,9 +2154,14 @@ export function AdminDashboard() {
                     <label className="text-[11px] text-[#F6F1E9]/70">Carbs (g)</label>
                     <input
                       type="number"
+                      step="0.5"
                       min={0}
                       value={mCarbs}
-                      onChange={(e) => setMCarbs(Number(e.target.value))}
+                      onChange={(e) => {
+                        const v = Math.max(0, Number(e.target.value));
+                        setMCarbs(v);
+                        if (mAutoCalcCal) setMCalories(calculateExactCalories(mProtein, v, mFat));
+                      }}
                       className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-2.5 py-2 text-sm outline-none"
                     />
                   </div>
@@ -2026,34 +2169,210 @@ export function AdminDashboard() {
                     <label className="text-[11px] text-[#F6F1E9]/70">Fat (g)</label>
                     <input
                       type="number"
+                      step="0.5"
                       min={0}
                       value={mFat}
-                      onChange={(e) => setMFat(Number(e.target.value))}
+                      onChange={(e) => {
+                        const v = Math.max(0, Number(e.target.value));
+                        setMFat(v);
+                        if (mAutoCalcCal) setMCalories(calculateExactCalories(mProtein, mCarbs, v));
+                      }}
                       className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-2.5 py-2 text-sm outline-none"
                     />
                   </div>
                   <div>
                     <div className="flex items-center justify-between">
                       <label className="text-[11px] text-[#F6F1E9]/70">Calories</label>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setMCalories(4 * Number(mProtein) + 4 * Number(mCarbs) + 9 * Number(mFat))
-                        }
-                        className="text-[10px] font-bold text-[#E2B660] hover:underline"
-                        title="Auto-calculate exact Atwater calories (4P + 4C + 9F)"
-                      >
+                      <label className="inline-flex cursor-pointer items-center gap-1 text-[10px] font-bold text-[#E2B660]">
+                        <input
+                          type="checkbox"
+                          checked={mAutoCalcCal}
+                          onChange={(e) => {
+                            const on = e.target.checked;
+                            setMAutoCalcCal(on);
+                            if (on) setMCalories(calculateExactCalories(mProtein, mCarbs, mFat));
+                          }}
+                          className="h-3 w-3 accent-[#E2B660]"
+                        />
                         Auto
-                      </button>
+                      </label>
                     </div>
                     <input
                       type="number"
                       min={0}
-                      value={mCalories}
+                      readOnly={mAutoCalcCal}
+                      value={
+                        mAutoCalcCal
+                          ? calculateExactCalories(mProtein, mCarbs, mFat)
+                          : mCalories
+                      }
                       onChange={(e) => setMCalories(Number(e.target.value))}
-                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-2.5 py-2 text-sm outline-none"
+                      className={`mt-1 w-full rounded-xl border px-2.5 py-2 text-sm font-bold tabular-nums outline-none ${
+                        mAutoCalcCal
+                          ? "border-[#E2B660]/40 bg-[#1F1D1B]/70 text-[#E2B660]"
+                          : "border-[#F6F1E9]/15 bg-[#1F1D1B]"
+                      }`}
                     />
                   </div>
+                </div>
+
+                {/* LIVE PRECISION MACRO & CALORIE TELEMETRY + USDA INGREDIENT BUILDER */}
+                <div className="space-y-3 rounded-2xl border border-[#E2B660]/30 bg-[#1F1D1B] p-3.5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 tabular-nums">
+                      <span className="font-bold text-[#E2B660]">
+                        Exact Formula: 4({Math.round(mProtein)}) + 4({Math.round(mCarbs)}) + 9(
+                        {Math.round(mFat)}) = {liveMacroAnalytics.expectedKcal} kcal
+                      </span>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          liveMacroAnalytics.varianceKcal === 0
+                            ? "bg-emerald-500/20 text-emerald-300"
+                            : "bg-[#C85A32]/30 text-[#F6F1E9]"
+                        }`}
+                      >
+                        {liveMacroAnalytics.varianceKcal === 0
+                          ? "0 kcal variance"
+                          : `${liveMacroAnalytics.varianceKcal > 0 ? "+" : ""}${liveMacroAnalytics.varianceKcal} kcal drift`}
+                      </span>
+                      <span className="text-[#F6F1E9]/80">
+                        Per Person: <strong>{liveMacroAnalytics.perPersonProtein}g P</strong> ·{" "}
+                        {liveMacroAnalytics.perPersonCarbs}g C · {liveMacroAnalytics.perPersonFat}g F ·{" "}
+                        <strong>{liveMacroAnalytics.perPersonKcal} kcal</strong> ($
+                        {liveMacroAnalytics.pricePerPerson.toFixed(2)}/person)
+                      </span>
+                      <span className="text-[#F6F1E9]/65">
+                        Split: {liveMacroAnalytics.proteinPct}% P / {liveMacroAnalytics.carbsPct}% C /{" "}
+                        {liveMacroAnalytics.fatPct}% F • {liveMacroAnalytics.proteinPerDollar}g P/$1
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowRecipeCalc((v) => !v)}
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2B660]/40 bg-[#2B3529] px-3 py-1.5 text-[11px] font-bold text-[#E2B660] hover:bg-[#E2B660]/15"
+                    >
+                      <Calculator className="h-3.5 w-3.5" />
+                      {showRecipeCalc ? "Hide USDA Ingredient Calculator" : "USDA Recipe Calculator"}
+                    </button>
+                  </div>
+
+                  {showRecipeCalc && (
+                    <div className="space-y-2.5 border-t border-[#F6F1E9]/10 pt-3">
+                      <p className="text-[11px] text-[#F6F1E9]/70">
+                        Weigh your ingredients in <strong>Cooked g</strong> OR{" "}
+                        <strong>Raw g</strong> (raw meat/mushrooms/rice auto-apply real cooking
+                        yield shrinkage!), then click <strong>Apply Exact Macros</strong>.
+                      </p>
+                      <div className="space-y-2">
+                        {recipeLines.map((line, idx) => (
+                          <div key={idx} className="flex flex-wrap items-center gap-2">
+                            <select
+                              value={line.ingredientId}
+                              onChange={(e) =>
+                                setRecipeLines((prev) =>
+                                  prev.map((r, i) =>
+                                    i === idx ? { ...r, ingredientId: e.target.value } : r
+                                  )
+                                )
+                              }
+                              className="min-w-[220px] flex-1 rounded-xl border border-[#F6F1E9]/15 bg-[#2B3529] px-2.5 py-1.5 text-xs outline-none"
+                            >
+                              {USDA_INGREDIENT_DB.map((ing) => (
+                                <option key={ing.id} value={ing.id}>
+                                  {ing.label} ({ing.proteinPer100g}P/{ing.carbsPer100g}C/
+                                  {ing.fatPer100g}F per 100g)
+                                </option>
+                              ))}
+                            </select>
+                            <input
+                              type="number"
+                              min={0}
+                              step="1"
+                              value={line.grams}
+                              onChange={(e) =>
+                                setRecipeLines((prev) =>
+                                  prev.map((r, i) =>
+                                    i === idx
+                                      ? { ...r, grams: Math.max(0, Number(e.target.value)) }
+                                      : r
+                                  )
+                                )
+                              }
+                              className="w-20 rounded-xl border border-[#F6F1E9]/15 bg-[#2B3529] px-2.5 py-1.5 text-xs tabular-nums outline-none"
+                            />
+                            <span className="text-[11px] text-[#F6F1E9]/60">g</span>
+                            <select
+                              value={line.basis}
+                              onChange={(e) =>
+                                setRecipeLines((prev) =>
+                                  prev.map((r, i) =>
+                                    i === idx
+                                      ? { ...r, basis: e.target.value as "COOKED" | "RAW" }
+                                      : r
+                                  )
+                                )
+                              }
+                              className="rounded-xl border border-[#F6F1E9]/15 bg-[#2B3529] px-2.5 py-1.5 text-xs outline-none"
+                            >
+                              <option value="COOKED">Cooked / As-Served</option>
+                              <option value="RAW">Raw (Auto-Shrinkage)</option>
+                            </select>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setRecipeLines((prev) => prev.filter((_, i) => i !== idx))
+                              }
+                              className="rounded-lg border border-[#C85A32]/40 p-1.5 text-[#C85A32] hover:bg-[#C85A32] hover:text-white"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <div className="flex flex-wrap items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRecipeLines((prev) => [
+                                ...prev,
+                                { ingredientId: "cremini_mushrooms", grams: 75, basis: "COOKED" },
+                              ])
+                            }
+                            className="inline-flex items-center gap-1 rounded-xl border border-[#F6F1E9]/20 px-2.5 py-1.5 text-[11px] font-semibold hover:border-[#E2B660]"
+                          >
+                            <Plus className="h-3 w-3" /> Add Ingredient
+                          </button>
+                          <span className="tabular-nums text-[11px] text-[#F6F1E9]/85">
+                            Exact Total ({liveRecipeSummary.cookedWeightTotalG}g served):{" "}
+                            <strong className="text-[#E2B660]">
+                              {liveRecipeSummary.rawProtein}g P / {liveRecipeSummary.rawCarbs}g C /{" "}
+                              {liveRecipeSummary.rawFat}g F
+                            </strong>{" "}
+                            (Fiber {liveRecipeSummary.rawFiber}g) →{" "}
+                            <strong>{liveRecipeSummary.rounded.calories} kcal</strong>
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const r = liveRecipeSummary.rounded;
+                            setMProtein(r.protein_grams);
+                            setMCarbs(r.carbs_grams);
+                            setMFat(r.fat_grams);
+                            setMCalories(r.calories);
+                            setMAutoCalcCal(true);
+                            showToast(
+                              `Applied exact USDA recipe macros: ${r.protein_grams}P / ${r.carbs_grams}C / ${r.fat_grams}F = ${r.calories} kcal`
+                            );
+                          }}
+                          className="rounded-xl bg-[#E2B660] px-3.5 py-1.5 text-[11px] font-bold text-[#1F1D1B] hover:bg-[#C9963B]"
+                        >
+                          Apply Exact Macros to Dish
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div>

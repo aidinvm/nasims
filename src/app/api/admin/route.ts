@@ -13,6 +13,7 @@ import {
 import { getStorageMode, writeWeeklyPeriodArchive } from "@/lib/persistence";
 import { isEmailConfigured } from "@/lib/email";
 import { isAdminAuthenticated } from "@/lib/adminAuth";
+import { calculateExactCalories } from "@/lib/nutrition";
 import {
   CustomerSummary,
   DropConfig,
@@ -495,10 +496,17 @@ export async function POST(req: NextRequest) {
             ? m.category
             : "MAIN_BOX") as MenuCategory,
           base_price: Number(m.base_price),
-          protein_grams: Math.max(0, Number(m.protein_grams || 0)),
-          calories: Math.max(0, Number(m.calories || 0)),
-          carbs_grams: Math.max(0, Number(m.carbs_grams || 0)),
-          fat_grams: Math.max(0, Number(m.fat_grams || 0)),
+          protein_grams: Math.max(0, Math.round(Number(m.protein_grams || 0))),
+          carbs_grams: Math.max(0, Math.round(Number(m.carbs_grams || 0))),
+          fat_grams: Math.max(0, Math.round(Number(m.fat_grams || 0))),
+          calories:
+            m.auto_calc_calories !== false
+              ? calculateExactCalories(
+                  Math.round(Number(m.protein_grams || 0)),
+                  Math.round(Number(m.carbs_grams || 0)),
+                  Math.round(Number(m.fat_grams || 0))
+                )
+              : Math.max(0, Math.round(Number(m.calories || 0))),
           servings_per_box: Math.max(1, Number(m.servings_per_box || 2)),
           vessel_type: "VENTED_CLAMSHELL",
           vessel_label: String(m.vessel_label || "Vented Heat-Retaining Box").trim(),
@@ -537,13 +545,23 @@ export async function POST(req: NextRequest) {
         }
         if (typeof m.base_price === "number" && m.base_price > 0) target.base_price = m.base_price;
         if (typeof m.protein_grams === "number" && m.protein_grams >= 0) {
-          target.protein_grams = m.protein_grams;
+          target.protein_grams = Math.round(m.protein_grams);
         }
-        if (typeof m.calories === "number" && m.calories >= 0) target.calories = m.calories;
         if (typeof m.carbs_grams === "number" && m.carbs_grams >= 0) {
-          target.carbs_grams = m.carbs_grams;
+          target.carbs_grams = Math.round(m.carbs_grams);
         }
-        if (typeof m.fat_grams === "number" && m.fat_grams >= 0) target.fat_grams = m.fat_grams;
+        if (typeof m.fat_grams === "number" && m.fat_grams >= 0) {
+          target.fat_grams = Math.round(m.fat_grams);
+        }
+        if (m.auto_calc_calories === true) {
+          target.calories = calculateExactCalories(
+            target.protein_grams,
+            target.carbs_grams,
+            target.fat_grams
+          );
+        } else if (typeof m.calories === "number" && m.calories >= 0) {
+          target.calories = Math.round(m.calories);
+        }
         if (typeof m.servings_per_box === "number" && m.servings_per_box >= 1) {
           target.servings_per_box = m.servings_per_box;
         }
