@@ -34,7 +34,7 @@ export function buildLaunchDropConfig(): DropConfig {
     max_boxes_per_order: 4,
     max_delivery_stops: 15,
     booked_delivery_stops: 0,
-    free_delivery_threshold: 75,
+    free_delivery_threshold: 85,
     flat_delivery_fee: 7,
     gst_rate: 0.05,
     active_payment_provider: "SQUARE",
@@ -57,7 +57,7 @@ export const LAUNCH_MENU_V2: MenuItem[] = [
     description:
       "360g cooked flame-grilled beef medallions and saffron-marinated chicken over fragrant basmati rice, roasted tomatoes, and sumac onions — with crispy golden saffron rice crust (tahdig) packed in a separate dry sleeve so it stays crunchy.",
     category: "MAIN_BOX",
-    base_price: 31,
+    base_price: 34,
     protein_grams: 102,
     carbs_grams: 84,
     fat_grams: 34,
@@ -91,7 +91,7 @@ export const LAUNCH_MENU_V2: MenuItem[] = [
     description:
       "Thick, airy golden-edged square pan pizza par-baked so the crust snaps crisp in your oven, loaded with 250g flame-grilled Alberta sirloin or saffron chicken, creamy whipped ricotta dollops, bright tomato sauce, and fresh basil.",
     category: "MAIN_BOX",
-    base_price: 39,
+    base_price: 42,
     protein_grams: 112,
     carbs_grams: 116,
     fat_grams: 48,
@@ -125,7 +125,7 @@ export const LAUNCH_MENU_V2: MenuItem[] = [
     description:
       "2.2 lb bubbling high-protein rigatoni baked in slow-simmered roasted tomato & whipped ricotta cream, stacked with 280g flame-charred beef or chicken, fresh basil, and melted mozzarella. Holds heat better than anything on earth.",
     category: "MAIN_BOX",
-    base_price: 34,
+    base_price: 36,
     protein_grams: 108,
     carbs_grams: 110,
     fat_grams: 38,
@@ -159,7 +159,7 @@ export const LAUNCH_MENU_V2: MenuItem[] = [
     description:
       "Two generous shareable squares crafted by Mom with velvety Greek-yogurt & mascarpone espresso cream, dark-roast soaked biscuits, and Dutch cocoa dusting. Rich, creamy, and noticeably lighter.",
     category: "DESSERT",
-    base_price: 14,
+    base_price: 15,
     protein_grams: 22,
     carbs_grams: 46,
     fat_grams: 18,
@@ -189,7 +189,7 @@ export const LAUNCH_MENU_V2: MenuItem[] = [
     description:
       "Two fresh hearth-baked blistered flatbread loaves brushed with extra-virgin olive oil and flaky sea salt. Built for tearing and dipping into baked rigatoni or garlic-herb yogurt.",
     category: "ADD_ON",
-    base_price: 8,
+    base_price: 9,
     protein_grams: 18,
     carbs_grams: 80,
     fat_grams: 16,
@@ -220,7 +220,7 @@ export const LAUNCH_MENU_V2: MenuItem[] = [
     description:
       "A clean 200g (cooked weight) side cup of live-fire AAA Alberta sirloin cubes, saffron chicken, or half & half. Effortlessly push any shareable box past 155g total protein.",
     category: "ADD_ON",
-    base_price: 15,
+    base_price: 16,
     protein_grams: 56,
     carbs_grams: 2,
     fat_grams: 10,
@@ -253,7 +253,7 @@ export const LAUNCH_MENU_V2: MenuItem[] = [
     description:
       "Cool, bright garlic-herb cucumber yogurt (mast-o-khiar) paired with warm charred chili oil — customize your dip and heat level on any bowl, pizza, or flatbread.",
     category: "ADD_ON",
-    base_price: 2,
+    base_price: 3,
     protein_grams: 4,
     carbs_grams: 5,
     fat_grams: 10,

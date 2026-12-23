@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://nasims.ca"),
   title: "Nasim’s — Calgary’s Family-Run High-Protein Saturday Food Drop",
   description:
-    "2-person shareable boxes packed with 102g–112g of clean protein (from $15.50/person). Halal Alberta beef & chicken available. 48-hour pre-order window (Wed 12 PM – Fri 12 PM MST; VIPs Wed 11 AM). Saturday pickup (12:30–2:30 PM & 4:30–6:30 PM) or Calgary delivery.",
+    "2-person shareable boxes packed with 102g–112g of clean protein (from $17.00/person). Halal Alberta beef & chicken available. 48-hour pre-order window (Wed 12 PM – Fri 12 PM MST; VIPs Wed 11 AM). Saturday pickup (12:30–2:30 PM & 4:30–6:30 PM) or Calgary delivery.",
   keywords: [
     "Nasim's",
     "Calgary food drop",
@@ -34,7 +34,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Nasim’s — Calgary’s Family-Run High-Protein Saturday Food Drop",
     description:
-      "2-person shareable boxes from $15.50/person. Halal available. 48-hour pre-order window (Wed 12 PM – Fri 12 PM MST; VIPs Wed 11 AM). Pick up Saturday (12:30–2:30 PM or 4:30–6:30 PM) or Calgary delivery.",
+      "2-person shareable boxes from $17.00/person. Halal available. 48-hour pre-order window (Wed 12 PM – Fri 12 PM MST; VIPs Wed 11 AM). Pick up Saturday (12:30–2:30 PM or 4:30–6:30 PM) or Calgary delivery.",
     url: "https://nasims.ca",
     siteName: "Nasim’s",
     images: [
@@ -52,7 +52,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Nasim’s — Calgary’s Family-Run High-Protein Saturday Food Drop",
     description:
-      "2-person shareable boxes from $15.50/person. Halal available. 48-hour pre-order window (Wed 12 PM – Fri 12 PM MST). Saturday pickup or Calgary delivery.",
+      "2-person shareable boxes from $17.00/person. Halal available. 48-hour pre-order window (Wed 12 PM – Fri 12 PM MST). Saturday pickup or Calgary delivery.",
     images: ["/images/hero-real-scale.jpg"],
   },
 };

@@ -177,7 +177,7 @@ function computeAdminSnapshot(store: DropStoreSnapshot) {
     telemetry: {
       grossRevenue: allTimeRevenue,
       aov: allTimeAov,
-      aovTarget: 55,
+      aovTarget: 62,
       paidOrderCount: allPaidOrders.length,
       totalOrderCount: store.orders.length,
       totalProteinKg: Number(
@@ -239,7 +239,7 @@ export async function POST(req: NextRequest) {
           max_boxes_per_order: Math.max(1, Number(d.max_boxes_per_order || 4)),
           max_delivery_stops: Math.max(0, Number(d.max_delivery_stops ?? 15)),
           booked_delivery_stops: 0,
-          free_delivery_threshold: Math.max(0, Number(d.free_delivery_threshold ?? 75)),
+          free_delivery_threshold: Math.max(0, Number(d.free_delivery_threshold ?? 85)),
           flat_delivery_fee: Math.max(0, Number(d.flat_delivery_fee ?? 7)),
           gst_rate: 0.05,
           active_payment_provider: store.drop.active_payment_provider || "SQUARE",

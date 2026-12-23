@@ -37,11 +37,11 @@ interface LandingClientProps {
   initialWaitlistCount: number;
 }
 
-function buildFaqs(weeklyBoxCap: number) {
+function buildFaqs(weeklyBoxCap: number, startingPerPerson: string) {
   return [
     {
       q: "How big is each box? Does it really feed 2 people?",
-      a: "Yes. Every Main Box packs 102g–112g of clean protein (about 51g–56g per person) with generous sides — priced from $15.50 per person and built to satisfy two hungry adults or give one athlete two full high-protein meals.",
+      a: `Yes. Every Main Box packs 102g–112g of clean protein (about 51g–56g per person) with generous sides — priced from $${startingPerPerson} per person and built to satisfy two hungry adults or give one athlete two full high-protein meals.`,
     },
     {
       q: "Is your beef and chicken Halal?",
@@ -138,7 +138,18 @@ export function LandingClient({
   }, []);
 
   const weeklyBoxCap = Math.max(1, drop.weekly_box_cap || 60);
-  const FAQS = useMemo(() => buildFaqs(weeklyBoxCap), [weeklyBoxCap]);
+  const startingPerPerson = useMemo(() => {
+    const mains = menu.filter((m) => m.category === "MAIN_BOX" && m.is_active);
+    if (!mains.length) return "17.00";
+    const lowest = Math.min(
+      ...mains.map((m) => m.base_price / Math.max(1, m.servings_per_box))
+    );
+    return lowest.toFixed(2);
+  }, [menu]);
+  const FAQS = useMemo(
+    () => buildFaqs(weeklyBoxCap, startingPerPerson),
+    [weeklyBoxCap, startingPerPerson]
+  );
 
   const { remainingMainBoxes, totalMainCapacity } = useMemo(() => {
     const activeMains = menu.filter((m) => m.category === "MAIN_BOX");
@@ -380,7 +391,7 @@ export function LandingClient({
             <p className="max-w-xl text-base leading-relaxed text-[#F6F1E9]/90 sm:text-lg">
               2-person shareable boxes packed with{" "}
               <strong className="font-semibold text-white">102g–112g of clean protein</strong>{" "}
-              starting at <strong className="font-semibold text-white">$15.50 / person</strong>.
+              starting at <strong className="font-semibold text-white">${startingPerPerson} / person</strong>.
               Pre-order during our <strong className="font-semibold text-white">48-hour window</strong>{" "}
               (Wed Noon – Fri Noon MST; VIPs Wed 11 AM) and pick up Saturday in our{" "}
               <strong className="font-semibold text-white">Lunch (12:30–2:30 PM)</strong> or{" "}
@@ -489,7 +500,7 @@ export function LandingClient({
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Check className="h-4 w-4 text-[#E2B660]" />
-                From $15.50 / Person (Feeds 2)
+                From ${startingPerPerson} / Person (Feeds 2)
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Check className="h-4 w-4 text-[#E2B660]" />
@@ -569,7 +580,7 @@ export function LandingClient({
               </h2>
               <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#F6F1E9]/80 sm:text-base">
                 Every main box feeds two generously (from{" "}
-                <strong className="text-white">$15.50 / person</strong>) and every calorie count is
+                <strong className="text-white">${startingPerPerson} / person</strong>) and every calorie count is
                 verified against exact macro math (<span className="tabular-nums">4P + 4C + 9F</span>).
               </p>
             </div>

@@ -17,6 +17,10 @@ Every production deployment to **https://nasims.ca** is tracked with an annotate
 
 ## Releases
 
+### `v2.1.1` — 2026-12-23 (Margin-Protected Calgary Pricing Update & Dynamic Per-Person Anchors)
+- **Updated All 7 Launch Menu Prices & Free-Delivery Threshold:** `NSM-01` Kabab Bowl `$31 → $34` (`$17/person`), `NSM-02` Square Pan Pizza `$39 → $42` (`$21/person`), `NSM-03` Baked Rigatoni `$34 → $36` (`$18/person`), `NSM-04` Espresso Tiramisu `$14 → $15`, `NSM-05` Flatbread Twin-Pack `$8 → $9`, `NSM-06` Extra 200g Protein Cup `$15 → $16`, `NSM-07` House Sauce Duo `$2 → $3`, and Free Delivery Threshold `$75 → $85`.
+- **Dynamic Storefront Price Anchor:** Hero, Trust Strip, Menu subheading, and FAQ in `LandingClient.tsx` now dynamically compute the lowest Main Box per-person price directly from live menu data (no hardcoded `$15.50` anywhere), and updated SEO `<meta>`/`og:`/`twitter:` tags in `layout.tsx` to `$17.00/person`.
+
 ### `v2.1.0` — 2026-12-23 (Vercel Blob Instant-Consistency Persistence Fix & Editable Weekly Box Cap)
 - **Fixed Pickup Slot Deletion / Admin Persistence Bug (`persistence.ts`):** Added `useCache: false` to private Vercel Blob reads (`get(BLOB_PATH, { access: "private", useCache: false })`), `cacheControlMaxAge: 60` on writes, and `Cache-Control: no-store` headers on `/api/admin` and `/api/drop` so deleted pickup slots and edits never revert to stale CDN-cached state. Also fixed `loadSnapshot` dependency re-fetching in `AdminDashboard.tsx` and strict active-drop slot scoping in `page.tsx` and `/api/drop`.
 - **Editable Total Weekly Box Cap (`weekly_box_cap`):** Removed all hardcoded `60` box labels across `LandingClient.tsx` (Hero, How It Works, VIP Waitlist, FAQ), added unified two-layer inventory math (`computeBatchInventory`) enforcing BOTH per-SKU caps and the Master Weekly Box Cap at checkout, and added quick Master Box Cap editors (with optional proportional Main SKU auto-split) across `/admin` Overview, Calendar Edit Modal, and Menu & Inventory Manager.
