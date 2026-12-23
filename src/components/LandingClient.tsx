@@ -860,17 +860,18 @@ export function LandingClient({
 
             <div className="space-y-4 lg:col-span-6">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E2B660]/15 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#E2B660]">
-                The Kitchen • Real Calgary Family
+                The Kitchen
               </span>
               <h2 className="text-3xl font-extrabold tracking-tight text-[#F6F1E9] sm:text-4xl">
-                Three Family Members. One Permitted Kitchen. Zero Shortcuts.
+                One Family. One Permitted Kitchen. Zero Shortcuts.
               </h2>
               <p className="text-sm leading-relaxed text-[#F6F1E9]/85 sm:text-base">
-                No venture-backed ghost kitchen and no mystery factory trays — just Mom, Dad, and
-                me cooking together out of a permitted Calgary commercial kitchen every Saturday
-                morning. Mom crafts the warm blistered flatbreads and lighter espresso tiramisu
-                while Dad and I run the live-fire grill and baked rigatoni pans. Every box goes out
-                hot, honest, and portioned like we’re feeding our own table.
+                No venture-backed ghost kitchen and no mystery factory trays, just our family
+                cooking side by side in a permitted Calgary commercial kitchen every Saturday
+                morning. Together, we hand-craft the warm blistered fantasy breads and our
+                signature lighter espresso tiramisu, tend the live-fire grill, and pull every huge
+                18&quot; Detroit-style pizza and baked rigatoni pan straight from the oven. Every
+                box goes out hot, honest, and portioned like we’re feeding our own table.
               </p>
               <div className="flex flex-wrap gap-3 pt-2 text-xs font-semibold text-[#E2B660]">
                 <span className="rounded-xl bg-[#1F1D1B]/60 px-3 py-2">

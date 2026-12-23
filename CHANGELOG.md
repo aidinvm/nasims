@@ -17,6 +17,9 @@ Every production deployment to **https://nasims.ca** is tracked with an annotate
 
 ## Releases
 
+### `v2.0.1` — 2026-12-23 (Updated "The Kitchen" Family Story Copy)
+- Updated **"The Kitchen"** section badge, heading (`One Family. One Permitted Kitchen. Zero Shortcuts.`), and family story paragraph in `LandingClient.tsx` to highlight our warm blistered fantasy breads, lighter espresso tiramisu, live-fire grill, huge 18" Detroit-style pizzas, and baked rigatoni pans.
+
 ### `v2.0.0` — 2026-12-22 (Full Culinary, Legal, Conversion & Authentic Photography Overhaul)
 - **Compliance (AHS AR 31/2006 & Calgary Bylaw 1P2007):** Removed residential driveway (`VIP_NW_PICKUP`) handoff completely. Fulfillment is strictly **Permitted Calgary Commercial Kitchen Pickup** + **Calgary T2/T3 Zone Delivery**.
 - **Focused 7-SKU Launch Menu & Exact Macro Math (`4P + 4C + 9F = kcal`):** 3 Hot Mains (**Charred Beef & Saffron Chicken Bowl** $31, **Crispy Square Pan Pizza (10×18)** $39 with Half & Half / Grilled Sirloin / Saffron Chicken, **Baked Rigatoni Protein Tray** $34), **Lighter Espresso Tiramisu Tray** $14 (Greek yogurt — no Skyr contradiction), **Mama’s Hearth Flatbread Twin-Pack** $8 (honest 16g olive-oil fat), **Extra 200g Grilled Protein Cup** $15 (cooked weight), and **$2 House Sauce & Spice Duo**. Paused Steak Frites & Philly Melt for future rotating drops.
