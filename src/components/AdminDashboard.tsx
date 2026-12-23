@@ -84,6 +84,10 @@ interface AdminSnapshot {
     totalOrderCount: number;
     totalProteinKg: number;
     remainingMainBoxes: number;
+    weeklyBoxCap?: number;
+    totalMainSold?: number;
+    sumMainSkuCaps?: number;
+    effectiveTotalCap?: number;
   };
 }
 
@@ -164,6 +168,7 @@ export function AdminDashboard() {
   const [newDropDelCap, setNewDropDelCap] = useState(15);
   const [newDropStatus, setNewDropStatus] = useState<DropStatus>("WAITLIST");
   const [newDropMakeActive, setNewDropMakeActive] = useState(false);
+  const [quickBoxCap, setQuickBoxCap] = useState<number>(60);
 
   // Pickup Slot add form
   const [newSlotLabel, setNewSlotLabel] = useState("");
@@ -204,9 +209,12 @@ export function AdminDashboard() {
   const [mCalories, setMCalories] = useState(1100);
   const [mServings, setMServings] = useState(2);
   const [mVessel, setMVessel] = useState("Vented Heat-Retaining Box");
-  const [mImage, setMImage] = useState("/images/nsm-01-steak-frites.jpg");
+  const [mImage, setMImage] = useState("/images/nsm-01-kabab-bowl-real.jpg");
   const [mDesc, setMDesc] = useState("");
   const [mReheat, setMReheat] = useState("");
+  const [mServingStyle, setMServingStyle] = useState("Eat Hot Now");
+  const [mHalalAvailable, setMHalalAvailable] = useState(false);
+  const [mAllergens, setMAllergens] = useState("");
   const [mActive, setMActive] = useState(true);
   const [mProteinChoices, setMProteinChoices] = useState(false);
 
@@ -230,12 +238,14 @@ export function AdminDashboard() {
     if (res.ok) {
       const snap = (await res.json()) as AdminSnapshot;
       setData(snap);
-      if (!newOrdSlotId) {
+      setQuickBoxCap(snap.drop.weekly_box_cap || 60);
+      setNewOrdSlotId((prev) => {
+        if (prev && snap.slots.some((sl) => sl.id === prev)) return prev;
         const s = snap.slots.find((sl) => sl.drop_id === snap.active_drop_id) || snap.slots[0];
-        if (s) setNewOrdSlotId(s.id);
-      }
+        return s ? s.id : "";
+      });
     }
-  }, [newOrdSlotId]);
+  }, []);
 
   useEffect(() => {
     loadSnapshot();
@@ -246,6 +256,7 @@ export function AdminDashboard() {
     try {
       const res = await fetch("/api/admin", {
         method: "POST",
+        cache: "no-store",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
@@ -259,6 +270,9 @@ export function AdminDashboard() {
         return false;
       }
       setData(json);
+      if (json?.drop?.weekly_box_cap) {
+        setQuickBoxCap(json.drop.weekly_box_cap);
+      }
       showToast(successMsg, "ok");
       return true;
     } catch {
@@ -442,9 +456,12 @@ export function AdminDashboard() {
     setMCalories(1100);
     setMServings(2);
     setMVessel("Vented Heat-Retaining Box");
-    setMImage("/images/nsm-01-steak-frites.jpg");
+    setMImage("/images/nsm-01-kabab-bowl-real.jpg");
     setMDesc("");
     setMReheat("Warm gently in a 400°F oven for 4–5 minutes.");
+    setMServingStyle("Eat Hot Now");
+    setMHalalAvailable(false);
+    setMAllergens("");
     setMActive(true);
     setMProteinChoices(false);
     setMenuFormOpen(true);
@@ -468,6 +485,9 @@ export function AdminDashboard() {
     setMImage(item.image_url);
     setMDesc(item.description);
     setMReheat(item.reheating_instructions);
+    setMServingStyle(item.serving_style || "Eat Hot Now");
+    setMHalalAvailable(Boolean(item.halal_available));
+    setMAllergens(item.allergens || "");
     setMActive(item.is_active);
     setMProteinChoices(Boolean(item.protein_choices?.length));
     setMenuFormOpen(true);
@@ -496,6 +516,9 @@ export function AdminDashboard() {
           image_url: mImage,
           description: mDesc,
           reheating_instructions: mReheat,
+          serving_style: mServingStyle,
+          halal_available: mHalalAvailable,
+          allergens: mAllergens,
           is_active: mActive,
           enable_protein_choices: mProteinChoices,
         },
@@ -796,9 +819,11 @@ export function AdminDashboard() {
           <div className="rounded-2xl border border-[#F6F1E9]/10 bg-[#2B3529] p-4">
             <p className="text-xs font-semibold text-[#F6F1E9]/65">Active Batch Remaining</p>
             <p className="mt-1 text-2xl font-extrabold tabular-nums">
-              {data.telemetry.remainingMainBoxes} Boxes
+              {data.telemetry.remainingMainBoxes} / {data.drop.weekly_box_cap} Boxes
             </p>
-            <p className="text-xs text-[#F6F1E9]/70">Storefront: {data.drop.status}</p>
+            <p className="text-xs text-[#F6F1E9]/70">
+              Storefront: {data.drop.status} • SKU caps sum: {data.telemetry.sumMainSkuCaps ?? data.drop.weekly_box_cap}
+            </p>
           </div>
           <div className="rounded-2xl border border-[#F6F1E9]/10 bg-[#2B3529] p-4">
             <p className="text-xs font-semibold text-[#F6F1E9]/65">Protein Engineered</p>
@@ -913,7 +938,7 @@ export function AdminDashboard() {
                     </p>
                     <h2 className="mt-0.5 text-xl font-extrabold">{data.drop.title}</h2>
                     <p className="mt-1 text-[11px] text-[#F6F1E9]/70">
-                      Time-gated automatically: orders are locked outside your Thu Open → Fri
+                      Time-gated automatically: orders are locked outside your Wed Open → Fri
                       Close window (even when status is LIVE).
                     </p>
                   </div>
@@ -938,6 +963,62 @@ export function AdminDashboard() {
                   <div>
                     <p className="text-[#F6F1E9]/55">Saturday Service</p>
                     <p className="mt-0.5 font-bold text-[#E2B660]">{data.drop.service_date_label}</p>
+                  </div>
+                </div>
+
+                {/* Quick Master Weekly Box Cap Control */}
+                <div className="rounded-xl border border-[#E2B660]/25 bg-[#1F1D1B] p-3.5 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="font-bold text-[#E2B660]">
+                      Total Weekly Box Cap (Hard Ceiling)
+                    </span>
+                    <span className="tabular-nums text-[#F6F1E9]/70">
+                      Sold {data.telemetry.totalMainSold ?? 0} • Remaining {data.telemetry.remainingMainBoxes}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="number"
+                      min={1}
+                      max={500}
+                      value={quickBoxCap}
+                      onChange={(e) => setQuickBoxCap(Math.max(1, Number(e.target.value)))}
+                      className="w-24 rounded-xl border border-[#F6F1E9]/20 bg-[#2B3529] px-3 py-1.5 text-sm font-bold tabular-nums outline-none focus:border-[#E2B660]"
+                    />
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        runAction(
+                          {
+                            action: "UPDATE_DROP_PERIOD",
+                            drop: { id: data.active_drop_id, weekly_box_cap: quickBoxCap },
+                            autoSyncSkuCaps: false,
+                          },
+                          `Updated weekly box cap to ${quickBoxCap} boxes!`
+                        )
+                      }
+                      className="rounded-xl bg-[#E2B660] px-3 py-1.5 text-xs font-bold text-[#1F1D1B] hover:bg-[#C9963B]"
+                    >
+                      Save Cap
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        runAction(
+                          {
+                            action: "UPDATE_DROP_PERIOD",
+                            drop: { id: data.active_drop_id, weekly_box_cap: quickBoxCap },
+                            autoSyncSkuCaps: true,
+                          },
+                          `Set weekly cap to ${quickBoxCap} and scaled Main SKU caps to match!`
+                        )
+                      }
+                      className="rounded-xl border border-[#E2B660]/40 bg-[#2B3529] px-3 py-1.5 text-xs font-semibold text-[#E2B660] hover:bg-[#E2B660]/15"
+                    >
+                      Save & Split Main SKUs
+                    </button>
                   </div>
                 </div>
 
@@ -1097,7 +1178,7 @@ export function AdminDashboard() {
 
                 <div className="grid gap-3 sm:grid-cols-3">
                   <div>
-                    <label className="text-xs font-semibold">Order Window Opens (Thu) *</label>
+                    <label className="text-xs font-semibold">Order Window Opens (Wed) *</label>
                     <input
                       type="datetime-local"
                       required
@@ -1223,7 +1304,7 @@ export function AdminDashboard() {
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-2 rounded-xl bg-[#1F1D1B] p-3 text-xs">
+                    <div className="grid grid-cols-3 gap-2 rounded-xl bg-[#1F1D1B] p-3 text-xs">
                       <div>
                         <p className="text-[#F6F1E9]/55">Opens</p>
                         <p className="font-semibold">{formatReadableDate(d.drop_opens_at)}</p>
@@ -1231,6 +1312,12 @@ export function AdminDashboard() {
                       <div>
                         <p className="text-[#F6F1E9]/55">Closes</p>
                         <p className="font-semibold">{formatReadableDate(d.drop_closes_at)}</p>
+                      </div>
+                      <div>
+                        <p className="text-[#F6F1E9]/55">Weekly Box Cap</p>
+                        <p className="font-bold text-[#E2B660] tabular-nums">
+                          {d.weekly_box_cap} boxes
+                        </p>
                       </div>
                     </div>
 
@@ -1307,57 +1394,108 @@ export function AdminDashboard() {
                 Pickup Slots for {currentDropObj.service_date_label}
               </h3>
               <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                {scopedSlots.map((s) => (
-                  <div
-                    key={s.id}
-                    className="flex items-center justify-between gap-2 rounded-xl bg-[#1F1D1B] px-3.5 py-2.5 text-xs"
-                  >
-                    <div>
-                      <p className="font-bold">
-                        {s.label}
-                        {s.wave && (
-                          <span className="ml-1.5 rounded bg-[#E2B660]/20 px-1.5 py-0.5 text-[10px] text-[#E2B660]">
-                            {s.wave}
-                          </span>
-                        )}
-                      </p>
-                      <p className="text-[#F6F1E9]/65 tabular-nums">
-                        Booked {s.booked_count} / {s.max_capacity}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          runAction(
-                            {
-                              action: "UPDATE_SLOT",
-                              slot: { id: s.id, max_capacity: s.max_capacity + 2 },
-                            },
-                            `Increased ${s.label} cap`
-                          )
-                        }
-                        className="rounded-lg border border-[#F6F1E9]/15 px-2 py-1 font-bold hover:border-[#E2B660]"
-                      >
-                        +2
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (window.confirm(`Delete slot "${s.label}"?`)) {
+                {scopedSlots.length === 0 ? (
+                  <p className="text-xs text-[#F6F1E9]/65 sm:col-span-2 lg:col-span-3">
+                    No pickup slots configured for this week yet. Add one below.
+                  </p>
+                ) : (
+                  scopedSlots.map((s) => (
+                    <div
+                      key={s.id}
+                      className={`flex items-center justify-between gap-2 rounded-xl bg-[#1F1D1B] px-3.5 py-2.5 text-xs ${
+                        s.is_hidden ? "opacity-60 border border-dashed border-[#F6F1E9]/20" : ""
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="font-bold">
+                          {s.label}
+                          {s.wave && (
+                            <span className="ml-1.5 rounded bg-[#E2B660]/20 px-1.5 py-0.5 text-[10px] text-[#E2B660]">
+                              {s.wave}
+                            </span>
+                          )}
+                          {s.is_hidden && (
+                            <span className="ml-1.5 rounded bg-[#C85A32]/30 px-1.5 py-0.5 text-[10px] text-[#F6F1E9]">
+                              HIDDEN
+                            </span>
+                          )}
+                        </p>
+                        <p className="text-[#F6F1E9]/65 tabular-nums">
+                          Booked {s.booked_count} / {s.max_capacity}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={busy || s.max_capacity <= 1}
+                          onClick={() =>
                             runAction(
-                              { action: "DELETE_SLOT", slotId: s.id },
-                              `Deleted slot ${s.label}`
-                            );
+                              {
+                                action: "UPDATE_SLOT",
+                                slot: { id: s.id, max_capacity: Math.max(1, s.max_capacity - 1) },
+                              },
+                              `Reduced ${s.label} cap to ${Math.max(1, s.max_capacity - 1)}`
+                            )
                           }
-                        }}
-                        className="rounded-lg border border-[#C85A32]/40 p-1.5 text-[#C85A32] hover:bg-[#C85A32] hover:text-white"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                          className="rounded-lg border border-[#F6F1E9]/15 px-2 py-1 font-bold hover:border-[#E2B660] disabled:opacity-40"
+                          title="Decrease capacity by 1"
+                        >
+                          -1
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            runAction(
+                              {
+                                action: "UPDATE_SLOT",
+                                slot: { id: s.id, max_capacity: s.max_capacity + 1 },
+                              },
+                              `Increased ${s.label} cap to ${s.max_capacity + 1}`
+                            )
+                          }
+                          className="rounded-lg border border-[#F6F1E9]/15 px-2 py-1 font-bold hover:border-[#E2B660]"
+                          title="Increase capacity by 1"
+                        >
+                          +1
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            runAction(
+                              {
+                                action: "UPDATE_SLOT",
+                                slot: { id: s.id, is_hidden: !s.is_hidden },
+                              },
+                              s.is_hidden ? `Restored ${s.label} on checkout` : `Hidden ${s.label} from checkout`
+                            )
+                          }
+                          className="rounded-lg border border-[#F6F1E9]/15 p-1.5 text-[#F6F1E9]/80 hover:border-[#E2B660]"
+                          title={s.is_hidden ? "Show on checkout" : "Hide from checkout"}
+                        >
+                          {s.is_hidden ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => {
+                            if (window.confirm(`Permanently delete slot "${s.label}"?`)) {
+                              runAction(
+                                { action: "DELETE_SLOT", slotId: s.id },
+                                `Deleted slot ${s.label}`
+                              );
+                            }
+                          }}
+                          className="rounded-lg border border-[#C85A32]/40 p-1.5 text-[#C85A32] hover:bg-[#C85A32] hover:text-white"
+                          title="Delete slot"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
 
               <form
@@ -1699,8 +1837,15 @@ export function AdminDashboard() {
            ========================================================= */}
         {tab === "menu" && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-xl font-extrabold">Menu & Inventory Manager</h2>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-extrabold">Menu & Inventory Manager</h2>
+                <p className="text-xs text-[#F6F1E9]/70">
+                  Two-layer inventory: your <strong>Master Weekly Box Cap</strong> hard-stops total
+                  main boxes across all dishes, while each dish’s <strong>Batch Cap</strong> limits
+                  that specific SKU.
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={openNewMenuForm}
@@ -1708,6 +1853,81 @@ export function AdminDashboard() {
               >
                 <Plus className="h-4 w-4" /> Add New Dish
               </button>
+            </div>
+
+            {/* MASTER WEEKLY BOX CAP CONTROL BAR */}
+            <div className="rounded-2xl border border-[#E2B660]/35 bg-[#2B3529] p-4 space-y-3">
+              <div className="flex flex-col justify-between gap-3 lg:flex-row lg:items-center">
+                <div className="space-y-1">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#E2B660]">
+                    Master Batch Capacity ({data.drop.service_date_label})
+                  </p>
+                  <p className="text-xs text-[#F6F1E9]/80 tabular-nums">
+                    Master Weekly Box Cap: <strong className="text-white">{data.drop.weekly_box_cap}</strong> •
+                    Sum of Active Main SKU Caps:{" "}
+                    <strong className="text-white">{data.telemetry.sumMainSkuCaps ?? 0}</strong> •
+                    Main Boxes Sold:{" "}
+                    <strong className="text-[#E2B660]">{data.telemetry.totalMainSold ?? 0}</strong> •
+                    Remaining Open:{" "}
+                    <strong className="text-emerald-300">{data.telemetry.remainingMainBoxes}</strong>
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="text-xs font-semibold text-[#F6F1E9]/80">Total Box Cap:</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={500}
+                    value={quickBoxCap}
+                    onChange={(e) => setQuickBoxCap(Math.max(1, Number(e.target.value)))}
+                    className="w-24 rounded-xl border border-[#F6F1E9]/20 bg-[#1F1D1B] px-3 py-1.5 text-sm font-bold tabular-nums outline-none focus:border-[#E2B660]"
+                  />
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      runAction(
+                        {
+                          action: "UPDATE_DROP_PERIOD",
+                          drop: { id: data.active_drop_id, weekly_box_cap: quickBoxCap },
+                          autoSyncSkuCaps: false,
+                        },
+                        `Saved Master Weekly Box Cap (${quickBoxCap} boxes)`
+                      )
+                    }
+                    className="rounded-xl bg-[#E2B660] px-3.5 py-2 text-xs font-bold text-[#1F1D1B] hover:bg-[#C9963B]"
+                  >
+                    Save Cap Only
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      runAction(
+                        {
+                          action: "UPDATE_DROP_PERIOD",
+                          drop: { id: data.active_drop_id, weekly_box_cap: quickBoxCap },
+                          autoSyncSkuCaps: true,
+                        },
+                        `Updated Weekly Cap to ${quickBoxCap} and auto-split across Main SKUs!`
+                      )
+                    }
+                    className="rounded-xl border border-[#E2B660]/45 bg-[#1F1D1B] px-3.5 py-2 text-xs font-bold text-[#E2B660] hover:bg-[#E2B660]/15"
+                  >
+                    Save & Auto-Split Main SKUs
+                  </button>
+                </div>
+              </div>
+              {(data.telemetry.sumMainSkuCaps ?? 0) < data.drop.weekly_box_cap && (
+                <p className="rounded-xl border border-[#C85A32]/50 bg-[#3B1D15] px-3 py-2 text-xs text-[#F6F1E9]/90">
+                  Note: Your active Main SKU caps currently sum to{" "}
+                  <strong>{data.telemetry.sumMainSkuCaps}</strong>, which is lower than your Master
+                  Cap of <strong>{data.drop.weekly_box_cap}</strong>. Click{" "}
+                  <strong>Save &amp; Auto-Split Main SKUs</strong> (or raise individual SKU caps
+                  below) if you want customers to be able to claim all {data.drop.weekly_box_cap}{" "}
+                  boxes.
+                </p>
+              )}
             </div>
 
             {menuFormOpen && (
@@ -1813,13 +2033,47 @@ export function AdminDashboard() {
                     />
                   </div>
                   <div>
-                    <label className="text-[11px] text-[#F6F1E9]/70">Calories</label>
+                    <div className="flex items-center justify-between">
+                      <label className="text-[11px] text-[#F6F1E9]/70">Calories</label>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setMCalories(4 * Number(mProtein) + 4 * Number(mCarbs) + 9 * Number(mFat))
+                        }
+                        className="text-[10px] font-bold text-[#E2B660] hover:underline"
+                        title="Auto-calculate exact Atwater calories (4P + 4C + 9F)"
+                      >
+                        Auto
+                      </button>
+                    </div>
                     <input
                       type="number"
                       min={0}
                       value={mCalories}
                       onChange={(e) => setMCalories(Number(e.target.value))}
                       className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-2.5 py-2 text-sm outline-none"
+                    />
+                  </div>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="text-[11px] text-[#F6F1E9]/70">Serving Style Badge</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Eat Hot Now / Oven Finish in 8 Mins"
+                      value={mServingStyle}
+                      onChange={(e) => setMServingStyle(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] text-[#F6F1E9]/70">Allergens Line</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Contains: Wheat/Gluten, Dairy."
+                      value={mAllergens}
+                      onChange={(e) => setMAllergens(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
                     />
                   </div>
                 </div>
@@ -1868,7 +2122,16 @@ export function AdminDashboard() {
                       onChange={(e) => setMProteinChoices(e.target.checked)}
                       className="h-4 w-4 accent-[#E2B660]"
                     />
-                    Enable Beef / Chicken / Beef & Chicken selector
+                    Enable protein selector (Beef / Chicken / Half &amp; Half)
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={mHalalAvailable}
+                      onChange={(e) => setMHalalAvailable(e.target.checked)}
+                      className="h-4 w-4 accent-emerald-500"
+                    />
+                    Show &ldquo;Halal Available&rdquo; badge
                   </label>
                   <label className="flex items-center gap-2">
                     <input
@@ -2345,7 +2608,7 @@ export function AdminDashboard() {
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="text-xs font-semibold">Order Window Opens (Thu)</label>
+                <label className="text-xs font-semibold">Order Window Opens (Wed)</label>
                 <input
                   type="datetime-local"
                   value={toDatetimeLocal(editingDrop.drop_opens_at)}
@@ -2416,9 +2679,25 @@ export function AdminDashboard() {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
               <div>
-                <label className="text-xs font-semibold">Max Boxes / Order</label>
+                <label className="text-xs font-semibold text-[#E2B660]">Weekly Box Cap</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={500}
+                  value={editingDrop.weekly_box_cap || 60}
+                  onChange={(e) =>
+                    setEditingDrop({
+                      ...editingDrop,
+                      weekly_box_cap: Math.max(1, Number(e.target.value)),
+                    })
+                  }
+                  className="mt-1 w-full rounded-xl border border-[#E2B660]/40 bg-[#1F1D1B] px-3 py-2 text-sm font-bold outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold">Max / Order</label>
                 <input
                   type="number"
                   min={1}

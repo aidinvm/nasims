@@ -29,10 +29,10 @@ export default async function HomePage({
   const activeSlots = store.slots.filter(
     (s) => s.drop_id === store.active_drop_id && s.tier === "KITCHEN_PICKUP" && !s.is_hidden
   );
-  const pool =
-    activeSlots.length > 0
-      ? activeSlots
-      : store.slots.filter((s) => s.tier === "KITCHEN_PICKUP" && !s.is_hidden);
+  const legacySlots = store.slots.filter(
+    (s) => !s.drop_id && s.tier === "KITCHEN_PICKUP" && !s.is_hidden
+  );
+  const pool = activeSlots.length > 0 ? activeSlots : legacySlots;
 
   return (
     <>

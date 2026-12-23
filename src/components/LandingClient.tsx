@@ -37,32 +37,34 @@ interface LandingClientProps {
   initialWaitlistCount: number;
 }
 
-const FAQS = [
-  {
-    q: "How big is each box? Does it really feed 2 people?",
-    a: "Yes. Every Main Box packs 102g–112g of clean protein (about 51g–56g per person) with generous sides — priced from $15.50 per person and built to satisfy two hungry adults or give one athlete two full high-protein meals.",
-  },
-  {
-    q: "Is your beef and chicken Halal?",
-    a: "Yes — Halal-certified Alberta beef and chicken are available on every meat dish. Each meat card is marked Halal Available, and you can also leave a Halal confirmation note at checkout.",
-  },
-  {
-    q: "Why is ordering open for 48 hours (Wed Noon – Fri Noon)?",
-    a: "We cook strictly to order in a single 60-box batch. Menu previews go out Tuesday at 6:00 PM MST, VIP members get 1-hour early access Wednesday at 11:00 AM MST, and public ordering runs Wednesday 12:00 PM – Friday 12:00 PM MST so we can source fresh cuts Friday afternoon and fire everything fresh Saturday morning.",
-  },
-  {
-    q: "Which Saturday pickup wave should I pick — Lunch or Dinner?",
-    a: "Wave 1 (12:30 PM – 2:30 PM) is built for Saturday lunch and post-workout fuel. Wave 2 (4:30 PM – 6:30 PM) is ideal for Saturday family dinner or Sunday meal prep. Every dish card clearly states whether it is Eat Hot Now or a crisp 8-minute Oven / Air-Fryer Finish.",
-  },
-  {
-    q: "What is your cancellation & late-pickup policy?",
-    a: "Orders cancelled more than 24 hours before Saturday pickup are refundable (minus non-refundable card processing fees). Within 24 hours, orders are non-refundable because ingredients are already sourced and prepped. Running more than 15 minutes late? Call or text 587-401-0456 and we’ll hold your bag safely.",
-  },
-  {
-    q: "Are you AHS permitted and food-safety certified?",
-    a: "100%. All meals are prepared fresh Saturday morning in a permitted Calgary commercial kitchen by an Alberta Certified Food Handler, hot-held and sealed at ≥ 60°C in strict compliance with AHS Food Regulation AR 31/2006.",
-  },
-];
+function buildFaqs(weeklyBoxCap: number) {
+  return [
+    {
+      q: "How big is each box? Does it really feed 2 people?",
+      a: "Yes. Every Main Box packs 102g–112g of clean protein (about 51g–56g per person) with generous sides — priced from $15.50 per person and built to satisfy two hungry adults or give one athlete two full high-protein meals.",
+    },
+    {
+      q: "Is your beef and chicken Halal?",
+      a: "Yes — Halal-certified Alberta beef and chicken are available on every meat dish. Each meat card is marked Halal Available, and you can also leave a Halal confirmation note at checkout.",
+    },
+    {
+      q: "Why is ordering open for 48 hours (Wed Noon – Fri Noon)?",
+      a: `We cook strictly to order in a single ${weeklyBoxCap}-box batch. Menu previews go out Tuesday at 6:00 PM MST, VIP members get 1-hour early access Wednesday at 11:00 AM MST, and public ordering runs Wednesday 12:00 PM – Friday 12:00 PM MST so we can source fresh cuts Friday afternoon and fire everything fresh Saturday morning.`,
+    },
+    {
+      q: "Which Saturday pickup wave should I pick — Lunch or Dinner?",
+      a: "Wave 1 (12:30 PM – 2:30 PM) is built for Saturday lunch and post-workout fuel. Wave 2 (4:30 PM – 6:30 PM) is ideal for Saturday family dinner or Sunday meal prep. Every dish card clearly states whether it is Eat Hot Now or a crisp 8-minute Oven / Air-Fryer Finish.",
+    },
+    {
+      q: "What is your cancellation & late-pickup policy?",
+      a: "Orders cancelled more than 24 hours before Saturday pickup are refundable (minus non-refundable card processing fees). Within 24 hours, orders are non-refundable because ingredients are already sourced and prepped. Running more than 15 minutes late? Call or text 587-401-0456 and we’ll hold your bag safely.",
+    },
+    {
+      q: "Are you AHS permitted and food-safety certified?",
+      a: "100%. All meals are prepared fresh Saturday morning in a permitted Calgary commercial kitchen by an Alberta Certified Food Handler, hot-held and sealed at ≥ 60°C in strict compliance with AHS Food Regulation AR 31/2006.",
+    },
+  ];
+}
 
 export function LandingClient({
   initialDrop,
@@ -135,21 +137,23 @@ export function LandingClient({
     }
   }, []);
 
-  const remainingMainBoxes = useMemo(
-    () =>
-      menu
-        .filter((m) => m.category === "MAIN_BOX")
-        .reduce((sum, m) => sum + Math.max(0, m.initial_cap - m.sold_qty), 0),
-    [menu]
-  );
+  const weeklyBoxCap = Math.max(1, drop.weekly_box_cap || 60);
+  const FAQS = useMemo(() => buildFaqs(weeklyBoxCap), [weeklyBoxCap]);
 
-  const totalMainCapacity = useMemo(
-    () =>
-      menu
-        .filter((m) => m.category === "MAIN_BOX")
-        .reduce((sum, m) => sum + m.initial_cap, 0),
-    [menu]
-  );
+  const { remainingMainBoxes, totalMainCapacity } = useMemo(() => {
+    const activeMains = menu.filter((m) => m.category === "MAIN_BOX");
+    const totalSold = activeMains.reduce((sum, m) => sum + Math.max(0, m.sold_qty), 0);
+    const sumSkuCaps = activeMains.reduce((sum, m) => sum + Math.max(0, m.initial_cap), 0);
+    const sumSkuRem = activeMains.reduce(
+      (sum, m) => sum + Math.max(0, m.initial_cap - m.sold_qty),
+      0
+    );
+    const masterRem = Math.max(0, weeklyBoxCap - totalSold);
+    return {
+      totalMainCapacity: Math.min(weeklyBoxCap, sumSkuCaps),
+      remainingMainBoxes: Math.min(masterRem, sumSkuRem),
+    };
+  }, [menu, weeklyBoxCap]);
 
   const claimedPct =
     totalMainCapacity > 0
@@ -363,7 +367,7 @@ export function LandingClient({
             <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-[#E2B660]/35 bg-[#1F1D1B]/80 px-3.5 py-1.5 text-xs font-semibold text-[#E2B660] backdrop-blur-sm">
               <Flame className="h-3.5 w-3.5 text-[#C85A32]" />
               <span>
-                Calgary Family Kitchen • {activeServiceLabel} Drop • Strictly 60 Boxes
+                Calgary Family Kitchen • {activeServiceLabel} Drop • Strictly {weeklyBoxCap} Boxes
               </span>
             </div>
 
@@ -514,7 +518,7 @@ export function LandingClient({
                 <p className="mt-1 text-sm leading-relaxed text-[#F6F1E9]/80">
                   Menu preview drops <strong>Tue 6 PM</strong>. VIPs order{" "}
                   <strong>Wed 11 AM</strong>; public opens <strong>Wed 12 PM – Fri 12 PM</strong>{" "}
-                  (capped at 60 boxes).
+                  (capped at {weeklyBoxCap} boxes).
                 </p>
               </div>
             </div>
@@ -604,7 +608,11 @@ export function LandingClient({
 
           <div className="mt-10 grid gap-6 md:grid-cols-2">
             {filteredMenu.map((item) => {
-              const remaining = Math.max(0, item.initial_cap - item.sold_qty);
+              const skuRemaining = Math.max(0, item.initial_cap - item.sold_qty);
+              const remaining =
+                item.category === "MAIN_BOX"
+                  ? Math.min(skuRemaining, remainingMainBoxes)
+                  : skuRemaining;
               const soldOut = remaining === 0;
               const perPersonPrice = item.base_price / Math.max(1, item.servings_per_box);
               const selectedProtein = item.protein_choices
@@ -1055,7 +1063,7 @@ export function LandingClient({
                   Get the Menu Tuesday & Order First Wednesday
                 </h2>
                 <p className="text-sm leading-relaxed text-[#F6F1E9]/80 sm:text-base">
-                  Because we cap every weekly batch at 60 boxes, popular dishes fill up fast. VIP
+                  Because we cap every weekly batch at {weeklyBoxCap} boxes, popular dishes fill up fast. VIP
                   members get our weekly menu preview{" "}
                   <strong className="text-white">Tuesday at 6:00 PM MST</strong> and the private
                   ordering link <strong className="text-white">Wednesday at 11:00 AM MST</strong> —

@@ -349,6 +349,49 @@ function createCleanSeedSnapshot(): DropStoreSnapshot {
   };
 }
 
+export interface BatchInventorySummary {
+  masterCap: number;
+  totalMainSold: number;
+  sumMainSkuCaps: number;
+  sumMainSkuRemaining: number;
+  masterRemaining: number;
+  effectiveTotalCap: number;
+  remainingMainBoxes: number;
+}
+
+/**
+ * Unified inventory math combining the Master Weekly Box Cap (`drop.weekly_box_cap`)
+ * with individual active MAIN_BOX SKU caps (`item.initial_cap`).
+ * - Each individual dish is bounded by `item.initial_cap - item.sold_qty`.
+ * - Total main boxes across ALL dishes are ALSO hard-capped by `drop.weekly_box_cap`.
+ */
+export function computeBatchInventory(
+  drop: DropConfig,
+  menu: MenuItem[]
+): BatchInventorySummary {
+  const activeMains = menu.filter((m) => m.category === "MAIN_BOX" && m.is_active);
+  const masterCap = Math.max(1, Number(drop.weekly_box_cap || 60));
+  const totalMainSold = activeMains.reduce((sum, m) => sum + Math.max(0, m.sold_qty), 0);
+  const sumMainSkuCaps = activeMains.reduce((sum, m) => sum + Math.max(0, m.initial_cap), 0);
+  const sumMainSkuRemaining = activeMains.reduce(
+    (sum, m) => sum + Math.max(0, m.initial_cap - m.sold_qty),
+    0
+  );
+  const masterRemaining = Math.max(0, masterCap - totalMainSold);
+  const effectiveTotalCap = Math.min(masterCap, sumMainSkuCaps);
+  const remainingMainBoxes = Math.min(masterRemaining, sumMainSkuRemaining);
+
+  return {
+    masterCap,
+    totalMainSold,
+    sumMainSkuCaps,
+    sumMainSkuRemaining,
+    masterRemaining,
+    effectiveTotalCap,
+    remainingMainBoxes,
+  };
+}
+
 export async function getStoreAsync(): Promise<DropStoreSnapshot> {
   const existing = await readPersistedSnapshot();
   if (existing) {
@@ -491,6 +534,20 @@ export async function reserveAndCreateOrder(input: CreateOrderInput): Promise<{
     };
   }
 
+  // Enforce the Master Weekly Box Cap across ALL active MAIN_BOX SKUs combined
+  if (!input.bypass_live_check && mainBoxCount > 0) {
+    const batchInv = computeBatchInventory(store.drop, store.menu);
+    if (mainBoxCount > batchInv.masterRemaining) {
+      return {
+        ok: false,
+        error:
+          batchInv.masterRemaining <= 0
+            ? `This week's ${batchInv.masterCap}-box batch is completely claimed! Join the VIP list for next week.`
+            : `Only ${batchInv.masterRemaining} main box${batchInv.masterRemaining === 1 ? "" : "es"} left in this week's ${batchInv.masterCap}-box batch.`,
+      };
+    }
+  }
+
   let slot: PickupSlot | undefined;
   let deliveryFee = 0;
   let deliveryZone: "NW" | "NE" | "SW" | "SE" | "CENTRAL" | undefined;
@@ -578,10 +635,8 @@ export async function reserveAndCreateOrder(input: CreateOrderInput): Promise<{
 
   store.orders.unshift(order);
 
-  const remainingMains = store.menu
-    .filter((m) => m.category === "MAIN_BOX" && m.is_active)
-    .reduce((acc, m) => acc + Math.max(0, m.initial_cap - m.sold_qty), 0);
-  if (remainingMains === 0 && !input.bypass_live_check) {
+  const postOrderInv = computeBatchInventory(store.drop, store.menu);
+  if (postOrderInv.remainingMainBoxes === 0 && !input.bypass_live_check) {
     store.drop.status = "SOLD_OUT";
   }
 

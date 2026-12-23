@@ -3,6 +3,7 @@ import {
   addWaitlistSubscriber,
   buildDefaultSlotsV2,
   buildLaunchDropConfig,
+  computeBatchInventory,
   getStoreAsync,
   LAUNCH_MENU_V2,
   markCurbsideArrivedByPhone,
@@ -27,6 +28,51 @@ import {
 } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
+
+const NO_STORE_HEADERS = {
+  "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+};
+
+function scaleActiveMainSkuCaps(menu: MenuItem[], targetTotal: number) {
+  const activeMains = menu.filter((m) => m.category === "MAIN_BOX" && m.is_active);
+  if (!activeMains.length) return;
+  const totalSold = activeMains.reduce((s, m) => s + Math.max(0, m.sold_qty), 0);
+  const effectiveTarget = Math.max(targetTotal, totalSold);
+  const currentSum = activeMains.reduce((s, m) => s + Math.max(0, m.initial_cap), 0);
+
+  let allocated = 0;
+  const nextCaps = activeMains.map((m) => {
+    const share =
+      currentSum > 0
+        ? Math.round((Math.max(0, m.initial_cap) / currentSum) * effectiveTarget)
+        : Math.floor(effectiveTarget / activeMains.length);
+    const bounded = Math.max(m.sold_qty, share);
+    allocated += bounded;
+    return { item: m, cap: bounded };
+  });
+
+  // Adjust rounding remainder cleanly on the largest/first main item
+  let diff = effectiveTarget - allocated;
+  let guard = 0;
+  while (diff !== 0 && guard < 100) {
+    guard++;
+    for (const entry of nextCaps) {
+      if (diff === 0) break;
+      if (diff > 0) {
+        entry.cap += 1;
+        diff -= 1;
+      } else if (entry.cap > entry.item.sold_qty) {
+        entry.cap -= 1;
+        diff += 1;
+      }
+    }
+    if (diff < 0 && nextCaps.every((e) => e.cap <= e.item.sold_qty)) break;
+  }
+
+  for (const entry of nextCaps) {
+    entry.item.initial_cap = entry.cap;
+  }
+}
 
 function computeAdminSnapshot(store: DropStoreSnapshot) {
   const allPaidOrders = store.orders.filter((o) => o.payment_status === "PAID");
@@ -111,6 +157,8 @@ function computeAdminSnapshot(store: DropStoreSnapshot) {
     }
   }
 
+  const batchInv = computeBatchInventory(store.drop, store.menu);
+
   return {
     storageMode: getStorageMode(),
     emailConfigured: isEmailConfigured(),
@@ -135,9 +183,11 @@ function computeAdminSnapshot(store: DropStoreSnapshot) {
       totalProteinKg: Number(
         (allPaidOrders.reduce((acc, o) => acc + o.total_protein_grams, 0) / 1000).toFixed(2)
       ),
-      remainingMainBoxes: store.menu
-        .filter((m) => m.category === "MAIN_BOX" && m.is_active)
-        .reduce((acc, m) => acc + Math.max(0, m.initial_cap - m.sold_qty), 0),
+      remainingMainBoxes: batchInv.remainingMainBoxes,
+      weeklyBoxCap: batchInv.masterCap,
+      totalMainSold: batchInv.totalMainSold,
+      sumMainSkuCaps: batchInv.sumMainSkuCaps,
+      effectiveTotalCap: batchInv.effectiveTotalCap,
     },
     prepTotals,
     packagingCounts,
@@ -150,10 +200,10 @@ function buildDefaultSlotsForDrop(dropId: string): PickupSlot[] {
 
 export async function GET() {
   if (!(await isAdminAuthenticated())) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: NO_STORE_HEADERS });
   }
   const store = await getStoreAsync();
-  return NextResponse.json(computeAdminSnapshot(store));
+  return NextResponse.json(computeAdminSnapshot(store), { headers: NO_STORE_HEADERS });
 }
 
 export async function POST(req: NextRequest) {
@@ -233,7 +283,10 @@ export async function POST(req: NextRequest) {
           target.pickup_location_label = d.pickup_location_label.trim();
         }
         if (typeof d.weekly_box_cap === "number" && d.weekly_box_cap > 0) {
-          target.weekly_box_cap = d.weekly_box_cap;
+          target.weekly_box_cap = Math.round(d.weekly_box_cap);
+          if (body.autoSyncSkuCaps && target.id === store.active_drop_id) {
+            scaleActiveMainSkuCaps(store.menu, target.weekly_box_cap);
+          }
         }
         if (typeof d.max_boxes_per_order === "number" && d.max_boxes_per_order >= 1) {
           target.max_boxes_per_order = d.max_boxes_per_order;
@@ -380,21 +433,30 @@ export async function POST(req: NextRequest) {
         const s = body.slot || {};
         const target = store.slots.find((sl) => sl.id === s.id);
         if (!target) {
-          return NextResponse.json({ error: "Pickup slot not found." }, { status: 404 });
+          return NextResponse.json({ error: "Pickup slot not found." }, { status: 404, headers: NO_STORE_HEADERS });
         }
         if (typeof s.label === "string" && s.label.trim()) target.label = s.label.trim();
+        if (s.wave === "LUNCH" || s.wave === "DINNER") target.wave = s.wave;
         if (typeof s.max_capacity === "number" && s.max_capacity >= 1) {
-          target.max_capacity = s.max_capacity;
+          target.max_capacity = Math.round(s.max_capacity);
         }
         if (typeof s.booked_count === "number" && s.booked_count >= 0) {
-          target.booked_count = s.booked_count;
+          target.booked_count = Math.round(s.booked_count);
         }
         if (typeof s.is_hidden === "boolean") target.is_hidden = s.is_hidden;
         await saveStoreAsync(store);
         break;
       }
       case "DELETE_SLOT": {
-        store.slots = store.slots.filter((sl) => sl.id !== body.slotId);
+        const slotId = String(body.slotId || "");
+        const beforeCount = store.slots.length;
+        store.slots = store.slots.filter((sl) => sl.id !== slotId);
+        if (store.slots.length === beforeCount) {
+          return NextResponse.json(
+            { error: "Pickup slot not found or already deleted." },
+            { status: 404, headers: NO_STORE_HEADERS }
+          );
+        }
         await saveStoreAsync(store);
         break;
       }
@@ -713,8 +775,8 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Unknown admin action." }, { status: 400 });
     }
 
-    return NextResponse.json(computeAdminSnapshot(store));
+    return NextResponse.json(computeAdminSnapshot(store), { headers: NO_STORE_HEADERS });
   } catch {
-    return NextResponse.json({ error: "Admin action failed." }, { status: 400 });
+    return NextResponse.json({ error: "Admin action failed." }, { status: 400, headers: NO_STORE_HEADERS });
   }
 }

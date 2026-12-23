@@ -58,7 +58,9 @@ function normalizeSnapshot(raw: Partial<DropStoreSnapshot>): DropStoreSnapshot |
 export async function readPersistedSnapshot(): Promise<DropStoreSnapshot | null> {
   if (process.env.BLOB_READ_WRITE_TOKEN) {
     try {
-      const res = await get(BLOB_PATH, { access: "private" });
+      // useCache: false guarantees every read hits origin storage directly so
+      // deletions & edits (e.g. deleting pickup slots) never revert to stale CDN cache.
+      const res = await get(BLOB_PATH, { access: "private", useCache: false });
       if (res && res.statusCode === 200 && res.stream) {
         const raw = await streamToString(res.stream);
         return normalizeSnapshot(JSON.parse(raw));
@@ -91,6 +93,7 @@ export async function writePersistedSnapshot(snapshot: DropStoreSnapshot): Promi
       access: "private",
       addRandomSuffix: false,
       allowOverwrite: true,
+      cacheControlMaxAge: 60,
       contentType: "application/json",
     });
     return;

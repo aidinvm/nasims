@@ -17,6 +17,11 @@ Every production deployment to **https://nasims.ca** is tracked with an annotate
 
 ## Releases
 
+### `v2.1.0` — 2026-12-23 (Vercel Blob Instant-Consistency Persistence Fix & Editable Weekly Box Cap)
+- **Fixed Pickup Slot Deletion / Admin Persistence Bug (`persistence.ts`):** Added `useCache: false` to private Vercel Blob reads (`get(BLOB_PATH, { access: "private", useCache: false })`), `cacheControlMaxAge: 60` on writes, and `Cache-Control: no-store` headers on `/api/admin` and `/api/drop` so deleted pickup slots and edits never revert to stale CDN-cached state. Also fixed `loadSnapshot` dependency re-fetching in `AdminDashboard.tsx` and strict active-drop slot scoping in `page.tsx` and `/api/drop`.
+- **Editable Total Weekly Box Cap (`weekly_box_cap`):** Removed all hardcoded `60` box labels across `LandingClient.tsx` (Hero, How It Works, VIP Waitlist, FAQ), added unified two-layer inventory math (`computeBatchInventory`) enforcing BOTH per-SKU caps and the Master Weekly Box Cap at checkout, and added quick Master Box Cap editors (with optional proportional Main SKU auto-split) across `/admin` Overview, Calendar Edit Modal, and Menu & Inventory Manager.
+- **Enhanced Admin Controls:** Added `-1` / `+1` capacity tweaks and `Hide / Show` visibility toggles on pickup slots, plus `Serving Style`, `Halal Available`, `Allergens`, and 1-click Atwater `Auto` calorie calculation (`4P + 4C + 9F`) in the Menu Dish editor.
+
 ### `v2.0.1` — 2026-12-23 (Updated "The Kitchen" Family Story Copy)
 - Updated **"The Kitchen"** section badge, heading (`One Family. One Permitted Kitchen. Zero Shortcuts.`), and family story paragraph in `LandingClient.tsx` to highlight our warm blistered fantasy breads, lighter espresso tiramisu, live-fire grill, huge 18" Detroit-style pizzas, and baked rigatoni pans.
 
