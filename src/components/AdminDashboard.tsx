@@ -101,14 +101,13 @@ const KITCHEN_STATUSES: KitchenStatus[] = [
 const PAYMENT_STATUSES: PaymentStatus[] = ["PAID", "PENDING", "REFUNDED", "FAILED"];
 
 const IMAGE_PRESETS = [
-  { label: "Steak Frites", url: "/images/nsm-01-steak-frites.jpg" },
-  { label: "Kabab Bowl", url: "/images/nsm-02-kabab-bowl.jpg" },
-  { label: "Square Pan Pie", url: "/images/nsm-03-sourdough-pie.jpg" },
-  { label: "Pasta Tray", url: "/images/nsm-04-pasta-tray.jpg" },
-  { label: "Philly Melt", url: "/images/nsm-05-philly-melt.jpg" },
-  { label: "Tiramisu", url: "/images/nsm-06-tiramisu.jpg" },
-  { label: "Flatbread Twin", url: "/images/nsm-07-sourdough-twin.jpg" },
-  { label: "Protein Cup", url: "/images/nsm-08-protein-cup.jpg" },
+  { label: "Kabab Bowl (Real)", url: "/images/nsm-01-kabab-bowl-real.jpg" },
+  { label: "Square Pizza (Real)", url: "/images/nsm-02-square-pizza-real.jpg" },
+  { label: "Baked Rigatoni (Real)", url: "/images/nsm-03-baked-rigatoni-real.jpg" },
+  { label: "Tiramisu Scoop (Real)", url: "/images/nsm-04-tiramisu-real.jpg" },
+  { label: "Flatbread Tear (Real)", url: "/images/nsm-05-flatbread-tear-real.jpg" },
+  { label: "Protein Cup (Real)", url: "/images/nsm-06-protein-cup-real.jpg" },
+  { label: "Sauce Duo (Real)", url: "/images/nsm-07-sauce-duo-real.jpg" },
 ];
 
 /** Converts ISO UTC string -> YYYY-MM-DDTHH:mm for <input type="datetime-local"> */
@@ -168,10 +167,8 @@ export function AdminDashboard() {
 
   // Pickup Slot add form
   const [newSlotLabel, setNewSlotLabel] = useState("");
-  const [newSlotTier, setNewSlotTier] = useState<"KITCHEN_PICKUP" | "VIP_NW_EXPRESS">(
-    "KITCHEN_PICKUP"
-  );
-  const [newSlotCap, setNewSlotCap] = useState(10);
+  const [newSlotWave, setNewSlotWave] = useState<"LUNCH" | "DINNER">("LUNCH");
+  const [newSlotCap, setNewSlotCap] = useState(15);
 
   // Orders filters & forms
   const [orderSearch, setOrderSearch] = useState("");
@@ -1040,7 +1037,7 @@ export function AdminDashboard() {
               <div>
                 <h2 className="text-xl font-extrabold">Weekly Drop Calendar & Scheduler</h2>
                 <p className="text-xs text-[#F6F1E9]/70">
-                  Schedule upcoming weeks, edit Thursday–Friday order windows, switch the live
+                  Schedule upcoming weeks, edit Wednesday–Friday order windows, switch the live
                   week on nasims.ca, or archive completed weeks permanently.
                 </p>
               </div>
@@ -1318,9 +1315,9 @@ export function AdminDashboard() {
                     <div>
                       <p className="font-bold">
                         {s.label}
-                        {s.tier === "VIP_NW_EXPRESS" && (
+                        {s.wave && (
                           <span className="ml-1.5 rounded bg-[#E2B660]/20 px-1.5 py-0.5 text-[10px] text-[#E2B660]">
-                            VIP NW
+                            {s.wave}
                           </span>
                         )}
                       </p>
@@ -1373,7 +1370,7 @@ export function AdminDashboard() {
                       slot: {
                         drop_id: currentDropObj.id,
                         label: newSlotLabel,
-                        tier: newSlotTier,
+                        wave: newSlotWave,
                         max_capacity: Number(newSlotCap),
                       },
                     },
@@ -1387,7 +1384,7 @@ export function AdminDashboard() {
                 <input
                   type="text"
                   required
-                  placeholder="New slot e.g. 4:15 PM – 5:00 PM"
+                  placeholder="New slot e.g. 4:30 PM – 5:30 PM"
                   value={newSlotLabel}
                   onChange={(e) => setNewSlotLabel(e.target.value)}
                   className="min-w-[200px] flex-1 rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-xs outline-none"
@@ -1401,14 +1398,12 @@ export function AdminDashboard() {
                   className="w-20 rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-xs outline-none"
                 />
                 <select
-                  value={newSlotTier}
-                  onChange={(e) =>
-                    setNewSlotTier(e.target.value as "KITCHEN_PICKUP" | "VIP_NW_EXPRESS")
-                  }
+                  value={newSlotWave}
+                  onChange={(e) => setNewSlotWave(e.target.value as "LUNCH" | "DINNER")}
                   className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-xs outline-none"
                 >
-                  <option value="KITCHEN_PICKUP">Kitchen Pickup</option>
-                  <option value="VIP_NW_EXPRESS">VIP NW Express</option>
+                  <option value="LUNCH">Wave 1: Lunch (12:30–2:30 PM)</option>
+                  <option value="DINNER">Wave 2: Dinner (4:30–6:30 PM)</option>
                 </select>
                 <button
                   type="submit"
@@ -1533,8 +1528,7 @@ export function AdminDashboard() {
                     onChange={(e) => setNewOrdFulfillment(e.target.value as FulfillmentType)}
                     className="rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"
                   >
-                    <option value="KITCHEN_PICKUP">Saturday Kitchen Pickup</option>
-                    <option value="VIP_NW_PICKUP">NW VIP Express Pickup</option>
+                    <option value="KITCHEN_PICKUP">Permitted Kitchen Pickup</option>
                     <option value="ZONE_DELIVERY">Calgary Zone Delivery</option>
                   </select>
                   {newOrdFulfillment !== "ZONE_DELIVERY" ? (

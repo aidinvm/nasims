@@ -12,7 +12,7 @@ export async function POST(req: NextRequest) {
 
     if (!phone && !email) {
       return NextResponse.json(
-        { error: "Please enter your mobile number or email for Thursday 11:45 AM VIP early access." },
+        { error: "Please enter your mobile number or email for Wednesday 11:00 AM VIP early access." },
         { status: 400 }
       );
     }
@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
     const { subscriber, totalWaitlist } = await addWaitlistSubscriber({
       first_name: firstName || undefined,
       phone_e164: phone || "+14030000000",
-      email: email || "vmnasims@gmail.com",
+      email: email || "",
       preferred_zone: zone,
     });
 

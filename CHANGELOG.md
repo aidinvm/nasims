@@ -17,6 +17,12 @@ Every production deployment to **https://nasims.ca** is tracked with an annotate
 
 ## Releases
 
+### `v2.0.0` — 2026-12-22 (Full Culinary, Legal, Conversion & Authentic Photography Overhaul)
+- **Compliance (AHS AR 31/2006 & Calgary Bylaw 1P2007):** Removed residential driveway (`VIP_NW_PICKUP`) handoff completely. Fulfillment is strictly **Permitted Calgary Commercial Kitchen Pickup** + **Calgary T2/T3 Zone Delivery**.
+- **Focused 7-SKU Launch Menu & Exact Macro Math (`4P + 4C + 9F = kcal`):** 3 Hot Mains (**Charred Beef & Saffron Chicken Bowl** $31, **Crispy Square Pan Pizza (10×18)** $39 with Half & Half / Grilled Sirloin / Saffron Chicken, **Baked Rigatoni Protein Tray** $34), **Lighter Espresso Tiramisu Tray** $14 (Greek yogurt — no Skyr contradiction), **Mama’s Hearth Flatbread Twin-Pack** $8 (honest 16g olive-oil fat), **Extra 200g Grilled Protein Cup** $15 (cooked weight), and **$2 House Sauce & Spice Duo**. Paused Steak Frites & Philly Melt for future rotating drops.
+- **Schedule, Metadata & Honest Scarcity:** Unified all SEO `<meta>`/`og:`/`twitter:` tags to the 48-hour window (**Wed 12 PM – Fri 12 PM MST**; VIP **Wed 11 AM**; Menu Preview **Tue 6 PM MST**). Auto-resolves upcoming Saturday service date (zero stale dates!). Hid stock badges when closed, removed hardcoded waitlist count, removed "Zero Seed Oils" claim and "55/45" jargon.
+- **Conversion & Human Story:** Added **"The Kitchen"** family story block with professionally retouched Mom & Dad kitchen portrait (`the-kitchen-family.jpg`), replaced all food photos with natural window-light takeout-box photography, added **per-person price anchors**, **Halal Available** badges, **Eat Hot Now / 8-Min Oven Finish** badges, collapsible **Allergens**, **Dual Saturday Pickup Waves (`12:30–2:30 PM` & `4:30–6:30 PM`)**, and **Catering (15+) CTA (`587-401-0456` / `hello@nasims.ca`)**.
+
 ### `v1.4.1` — 2026-12-15 (Branded Public Email `hello@nasims.ca`)
 - Updated all public-facing storefront, Coming Soon cover, and customer email reply-to addresses to **`hello@nasims.ca`** (forwarding automatically to `vmnasims@gmail.com` via Cloudflare Email Routing), keeping `vmnasims@gmail.com` private for `/admin` login and owner alerts.
 

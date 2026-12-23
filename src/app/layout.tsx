@@ -18,29 +18,31 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://nasims.ca"),
-  title: "Nasim’s — Calgary’s High-Protein Saturday Food Drop",
+  title: "Nasim’s — Calgary’s Family-Run High-Protein Saturday Food Drop",
   description:
-    "2-person shareable boxes packed with 95g–115g of clean live-fire protein. Strictly 60 boxes/week. Pre-order Thu 12 PM – Fri 12 PM MST. Pick up or delivered hot Saturday afternoon.",
+    "2-person shareable boxes packed with 102g–112g of clean protein (from $15.50/person). Halal Alberta beef & chicken available. 48-hour pre-order window (Wed 12 PM – Fri 12 PM MST; VIPs Wed 11 AM). Saturday pickup (12:30–2:30 PM & 4:30–6:30 PM) or Calgary delivery.",
   keywords: [
     "Nasim's",
     "Calgary food drop",
     "high protein meals Calgary",
-    "AAA Alberta sirloin",
-    "Persian kabab protein bowl",
-    "Saturday food pickup Calgary",
+    "Halal high protein Calgary",
+    "Charred Beef Saffron Chicken Bowl",
+    "Crispy Square Pan Pizza Calgary",
+    "Baked Rigatoni Calgary",
+    "Calgary family catering",
   ],
   openGraph: {
-    title: "Nasim’s — Calgary’s High-Protein Saturday Food Drop",
+    title: "Nasim’s — Calgary’s Family-Run High-Protein Saturday Food Drop",
     description:
-      "2-person shareable boxes packed with 95g–115g of clean protein. 24-hour weekly drop window (Thu Noon – Fri Noon). Hot Saturday afternoon pickup or delivery.",
+      "2-person shareable boxes from $15.50/person. Halal available. 48-hour pre-order window (Wed 12 PM – Fri 12 PM MST; VIPs Wed 11 AM). Pick up Saturday (12:30–2:30 PM or 4:30–6:30 PM) or Calgary delivery.",
     url: "https://nasims.ca",
     siteName: "Nasim’s",
     images: [
       {
-        url: "/images/hero-feast.jpg",
+        url: "/images/hero-real-scale.jpg",
         width: 1200,
         height: 675,
-        alt: "Nasim's High-Protein Live-Fire Feast",
+        alt: "Nasim's Calgary family-crafted high-protein Saturday boxes",
       },
     ],
     locale: "en_CA",
@@ -48,10 +50,10 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Nasim’s — Calgary’s High-Protein Saturday Food Drop",
+    title: "Nasim’s — Calgary’s Family-Run High-Protein Saturday Food Drop",
     description:
-      "95g–115g clean protein shareable boxes. Strictly 60 boxes/week. Order Thu Noon – Fri Noon, enjoy hot Saturday afternoon.",
-    images: ["/images/hero-feast.jpg"],
+      "2-person shareable boxes from $15.50/person. Halal available. 48-hour pre-order window (Wed 12 PM – Fri 12 PM MST). Saturday pickup or Calgary delivery.",
+    images: ["/images/hero-real-scale.jpg"],
   },
 };
 

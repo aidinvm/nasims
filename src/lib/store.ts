@@ -16,509 +16,345 @@ import {
   readPersistedSnapshot,
   writePersistedSnapshot,
 } from "./persistence";
-import { getEffectiveStoreState } from "./dropWindow";
+import { getEffectiveStoreState, getNextWeeklyCycle } from "./dropWindow";
 
-const initialDrop: DropConfig = {
-  id: "drop-01",
-  title: "Batch #01 — Saturday Afternoon Drop",
-  drop_number: 1,
-  status: "LIVE",
-  drop_opens_at: "2026-12-16T19:00:00Z", // Wed 12:00 PM MST (48h window)
-  drop_closes_at: "2026-12-18T19:00:00Z", // Fri 12:00 PM MST
-  service_date: "2026-12-19T19:30:00Z",
-  service_date_label: "Saturday, Dec 19",
-  pickup_location_label: "Permitted Calgary Kitchen • 16 Ave & Centre St N",
-  weekly_box_cap: 60,
-  max_boxes_per_order: 4,
-  max_delivery_stops: 15,
-  booked_delivery_stops: 9,
-  max_vip_home_cars: 5,
-  free_delivery_threshold: 75,
-  flat_delivery_fee: 7,
-  gst_rate: 0.05,
-  active_payment_provider: "SQUARE",
-};
-
-const initialMenu: MenuItem[] = [
-  {
-    id: "item-nsm-01",
-    sku: "NSM-01",
-    name: "Nasim’s Steak Frites",
-    slug: "nasims-steak-frites",
-    tagline: "Live-Fire AAA Alberta Sirloin",
-    description:
-      "350g AAA Alberta Sirloin seared over live charcoal, rosemary Yukon potato batons, charred broccolini, and fresh house chimichurri.",
-    category: "MAIN_BOX",
-    base_price: 38,
-    protein_grams: 95,
-    calories: 1180,
-    carbs_grams: 68,
-    fat_grams: 46,
-    servings_per_box: 2,
-    vessel_type: "VENTED_CLAMSHELL",
-    vessel_label: "Vented Heat-Retaining Box",
-    prep_weights_grams: {
-      "AAA Alberta Sirloin (g)": 350,
-      "Yukon Potato Batons (g)": 280,
-      "Charred Broccolini (g)": 140,
-      "Chimichurri Cup (2 oz)": 1,
-    },
-    reheating_instructions:
-      "Crisp rosemary potatoes in an air fryer or 425°F oven for 4 min. Warm sliced sirloin gently for 60–90 sec and spoon chimichurri on top.",
-    image_url: "/images/nsm-01-steak-frites.jpg",
-    is_active: true,
-    sort_order: 1,
-    initial_cap: 14,
-    sold_qty: 10,
-  },
-  {
-    id: "item-nsm-02",
-    sku: "NSM-02",
-    name: "Charred Kabab Protein Bowl",
-    slug: "charred-kabab-protein-bowl",
-    tagline: "Lean Koobideh, Saffron Chicken & Crispy Tahdig",
-    description:
-      "360g flame-grilled lean 90/10 sirloin koobideh and/or saffron joojeh chicken over steamed basmati topped with golden saffron tahdig, blistered tomatoes, and sumac onions.",
-    category: "MAIN_BOX",
-    base_price: 31,
-    protein_grams: 105,
-    calories: 1120,
-    carbs_grams: 82,
-    fat_grams: 34,
-    servings_per_box: 2,
-    vessel_type: "KRAFT_24OZ",
-    vessel_label: "24 oz Wide Kraft Bowl",
-    prep_weights_grams: {
-      "Kabab Protein (g)": 360,
-      "Saffron Basmati & Tahdig (g)": 260,
-    },
-    reheating_instructions:
-      "Lift the crispy tahdig aside before warming the bowl covered for 2 min, then set the crisp tahdig back on top with sumac and fresh lemon.",
-    image_url: "/images/nsm-02-kabab-bowl.jpg",
-    is_active: true,
-    sort_order: 2,
-    initial_cap: 14,
-    sold_qty: 11,
-    protein_choices: ["Beef & Chicken", "Beef", "Chicken"],
-  },
-  {
-    id: "item-nsm-03",
-    sku: "NSM-03",
-    name: "Hearth-Baked Square Pan Pie",
-    slug: "hearth-baked-square-pan-pie",
-    tagline: '10"×14" Crisp Pan Crust & Whipped Ricotta',
-    description:
-      '10"×14" golden-edge hearth-baked square pan pie loaded with 250g char-grilled protein, high-protein whipped ricotta dollops, San Marzano tomato sauce, and fresh basil.',
-    category: "MAIN_BOX",
-    base_price: 39,
-    protein_grams: 115,
-    calories: 1460,
-    carbs_grams: 118,
-    fat_grams: 48,
-    servings_per_box: 2,
-    vessel_type: "SQUARE_BOX",
-    vessel_label: "Matte Square Pizza Box",
-    prep_weights_grams: {
-      "Par-Baked 10x14 Square Pan Crust": 1,
-      "Char-Grilled Protein Topping (g)": 250,
-      "Whipped High-Protein Ricotta (g)": 120,
-    },
-    reheating_instructions:
-      "Slide squares directly onto a 450°F oven rack or hot skillet for 4–5 minutes until the bottom snaps crisp and the edges sizzle.",
-    image_url: "/images/nsm-03-sourdough-pie.jpg",
-    is_active: true,
-    sort_order: 3,
-    initial_cap: 12,
-    sold_qty: 9,
-    protein_choices: ["Beef & Chicken", "Beef", "Chicken"],
-  },
-  {
-    id: "item-nsm-04",
-    sku: "NSM-04",
-    name: "Al Forno Protein Pasta Tray",
-    slug: "al-forno-protein-pasta-tray",
-    tagline: "2.2 lb Oven-Baked High-Protein Rigatoni",
-    description:
-      "2.2 lb high-protein rigatoni baked in roasted tomato-ricotta cream, stacked with 280g flame-charred protein, fresh basil, and bubbling golden mozzarella.",
-    category: "MAIN_BOX",
-    base_price: 34,
-    protein_grams: 110,
-    calories: 1320,
-    carbs_grams: 112,
-    fat_grams: 38,
-    servings_per_box: 2,
-    vessel_type: "FOIL_TRAY",
-    vessel_label: "Oven-Safe Foil Pan",
-    prep_weights_grams: {
-      "Foil Pasta Tray (2.2 lb)": 1,
-      "Charred Protein (g)": 280,
-      "Whipped Ricotta-Tomato Base (g)": 300,
-    },
-    reheating_instructions:
-      "Remove lid and bake directly in the foil pan at 400°F for 10 minutes until bubbling hot at the edges.",
-    image_url: "/images/nsm-04-pasta-tray.jpg",
-    is_active: true,
-    sort_order: 4,
-    initial_cap: 10,
-    sold_qty: 7,
-    protein_choices: ["Beef & Chicken", "Beef", "Chicken"],
-  },
-  {
-    id: "item-nsm-05",
-    sku: "NSM-05",
-    name: "Lean Philly Roast Beef Melt",
-    slug: "lean-philly-roast-beef-melt",
-    tagline: '12" Twin-Cut Hearth-Baked Loaf',
-    description:
-      '12" crusty twin-cut hearth-baked loaf stacked with 320g thinly shaved lean eye-of-round roast beef, caramelized onions, melted aged provolone, and warm rosemary jus.',
-    category: "MAIN_BOX",
-    base_price: 28,
-    protein_grams: 95,
-    calories: 1040,
-    carbs_grams: 78,
-    fat_grams: 32,
-    servings_per_box: 2,
-    vessel_type: "VENTED_CLAMSHELL",
-    vessel_label: "Vented Heat-Retaining Box",
-    prep_weights_grams: {
-      "Shaved Eye-of-Round Roast Beef (g)": 320,
-      '12" Hearth-Baked Loaf': 1,
-      "Rosemary Jus Cup (2 oz)": 1,
-    },
-    reheating_instructions:
-      "Toast halves at 400°F for 5 minutes until crisp and melty, then dip into warmed rosemary jus.",
-    image_url: "/images/nsm-05-philly-melt.jpg",
-    is_active: true,
-    sort_order: 5,
-    initial_cap: 10,
-    sold_qty: 8,
-  },
-  {
-    id: "item-nsm-06",
-    sku: "NSM-06",
-    name: "Greek-Yogurt Tiramisu Tray",
-    slug: "greek-yogurt-tiramisu-tray",
-    tagline: "Skyr-Mascarpone Espresso Cream • 2 Squares",
-    description:
-      "Two generous artisanal tiramisu squares layered with whipped Icelandic Skyr-mascarpone cream, dark espresso ladyfingers, and Dutch cocoa.",
-    category: "DESSERT",
-    base_price: 14,
-    protein_grams: 24,
-    calories: 480,
-    carbs_grams: 46,
-    fat_grams: 18,
-    servings_per_box: 2,
-    vessel_type: "DESSERT_CARTON",
-    vessel_label: "Square Dessert Box",
-    prep_weights_grams: {
-      "Tiramisu Tray (2 Squares)": 1,
-    },
-    reheating_instructions: "Serve chilled straight from the fridge.",
-    image_url: "/images/nsm-06-tiramisu.jpg",
-    is_active: true,
-    sort_order: 6,
-    initial_cap: 16,
-    sold_qty: 10,
-  },
-  {
-    id: "item-nsm-07",
-    sku: "NSM-07",
-    name: "Mama’s Hearth Flatbread Twin-Pack",
-    slug: "mamas-hearth-flatbread-twin-pack",
-    tagline: "2 Fresh Hearth-Baked Artisan Flatbreads",
-    description:
-      "Two fresh hearth-baked blistered flatbread loaves brushed with cold-pressed olive oil and flaky Maldon sea salt. Built for tearing and dipping.",
-    category: "ADD_ON",
-    base_price: 8,
-    protein_grams: 18,
-    calories: 460,
-    carbs_grams: 82,
-    fat_grams: 6,
-    servings_per_box: 2,
-    vessel_type: "KRAFT_BREAD_BAG",
-    vessel_label: "Branded Kraft Bread Bag",
-    prep_weights_grams: {
-      "Hearth Flatbread Loaf": 2,
-    },
-    reheating_instructions:
-      "Warm directly on a 425°F oven rack for 3 minutes for a crackling crust.",
-    image_url: "/images/nsm-07-sourdough-twin.jpg",
-    is_active: true,
-    sort_order: 7,
-    initial_cap: 24,
-    sold_qty: 15,
-  },
-  {
-    id: "item-nsm-08",
-    sku: "NSM-08",
-    name: "Extra 200g Grilled Protein Cup",
-    slug: "extra-200g-grilled-protein-cup",
-    tagline: "Boost Any Box Past 150g Total Protein",
-    description:
-      "A clean 200g side cup of live-fire AAA Alberta sirloin cubes, saffron joojeh chicken, or a 50/50 mix.",
-    category: "ADD_ON",
-    base_price: 15,
-    protein_grams: 55,
-    calories: 320,
-    carbs_grams: 2,
-    fat_grams: 10,
-    servings_per_box: 2,
-    vessel_type: "KRAFT_12OZ_CUP",
-    vessel_label: "12 oz Kraft Side Cup",
-    prep_weights_grams: {
-      "Extra Grilled Protein (g)": 200,
-    },
-    reheating_instructions:
-      "Warm gently in a hot skillet for 60 seconds with a splash of chimichurri or broth.",
-    image_url: "/images/nsm-08-protein-cup.jpg",
-    is_active: true,
-    sort_order: 8,
-    initial_cap: 20,
-    sold_qty: 12,
-    protein_choices: ["Beef", "Chicken", "Beef & Chicken"],
-  },
-];
-
-const initialSlots: PickupSlot[] = [
-  {
-    id: "slot-1230",
-    drop_id: "drop-01",
-    tier: "KITCHEN_PICKUP",
-    label: "12:30 PM – 1:15 PM",
-    window_start: "12:30",
-    window_end: "13:15",
-    max_capacity: 10,
-    booked_count: 7,
-    is_hidden: false,
-  },
-  {
-    id: "slot-1315",
-    drop_id: "drop-01",
-    tier: "KITCHEN_PICKUP",
-    label: "1:15 PM – 2:00 PM",
-    window_start: "13:15",
-    window_end: "14:00",
-    max_capacity: 10,
-    booked_count: 8,
-    is_hidden: false,
-  },
-  {
-    id: "slot-1400",
-    drop_id: "drop-01",
-    tier: "KITCHEN_PICKUP",
-    label: "2:00 PM – 2:45 PM",
-    window_start: "14:00",
-    window_end: "14:45",
-    max_capacity: 10,
-    booked_count: 5,
-    is_hidden: false,
-  },
-  {
-    id: "slot-1445",
-    drop_id: "drop-01",
-    tier: "KITCHEN_PICKUP",
-    label: "2:45 PM – 3:30 PM",
-    window_start: "14:45",
-    window_end: "15:30",
-    max_capacity: 10,
-    booked_count: 4,
-    is_hidden: false,
-  },
-  {
-    id: "slot-1530",
-    drop_id: "drop-01",
-    tier: "KITCHEN_PICKUP",
-    label: "3:30 PM – 4:15 PM",
-    window_start: "15:30",
-    window_end: "16:15",
-    max_capacity: 10,
-    booked_count: 3,
-    is_hidden: false,
-  },
-  {
-    id: "slot-vip-nw",
-    drop_id: "drop-01",
-    tier: "VIP_NW_EXPRESS",
-    label: "1:00 PM – 3:00 PM (NW Express)",
-    window_start: "13:00",
-    window_end: "15:00",
-    max_capacity: 5,
-    booked_count: 3,
-    is_hidden: false,
-  },
-];
-
-const initialOrders: Order[] = [
-  {
-    id: "ord-1041",
-    order_number: "NSM-1041",
-    bag_number: "Bag #01",
-    drop_id: "drop-01",
-    customer_name: "Darius K.",
-    customer_phone: "+14035550141",
-    customer_email: "darius.k@example.ca",
-    fulfillment_type: "KITCHEN_PICKUP",
-    pickup_slot_id: "slot-1230",
-    pickup_slot_label: "12:30 PM – 1:15 PM",
-    payment_status: "PAID",
-    payment_provider: "SQUARE",
-    payment_reference: "SQ-NSM-1041",
-    kitchen_status: "PACKED",
-    curbside_arrived: true,
-    curbside_arrived_at: "2026-12-19T19:35:00Z",
-    subtotal: 77,
-    delivery_fee: 0,
-    gst_amount: 3.85,
-    total_paid: 80.85,
-    total_protein_grams: 210,
-    sms_opt_in: true,
-    items: [
-      {
-        menu_item_id: "item-nsm-01",
-        sku: "NSM-01",
-        name: "Nasim’s Steak Frites",
-        quantity: 1,
-        unit_price: 38,
-        protein_grams: 95,
-      },
-      {
-        menu_item_id: "item-nsm-03",
-        sku: "NSM-03",
-        name: "Hearth-Baked Square Pan Pie",
-        quantity: 1,
-        unit_price: 39,
-        protein_grams: 115,
-        protein_choice: "Beef & Chicken",
-      },
-    ],
-    created_at: "2026-12-17T19:03:12Z",
-  },
-  {
-    id: "ord-1042",
-    order_number: "NSM-1042",
-    bag_number: "Bag #02",
-    drop_id: "drop-01",
-    customer_name: "Hannah M.",
-    customer_phone: "+14035550188",
-    customer_email: "hannah.m@example.ca",
-    fulfillment_type: "ZONE_DELIVERY",
-    delivery_address: "1420 Kensington Rd NW, Calgary",
-    postal_code: "T2N 3P9",
-    delivery_zone: "NW",
-    payment_status: "PAID",
-    payment_provider: "SQUARE",
-    payment_reference: "SQ-NSM-1042",
-    kitchen_status: "IN_OVEN",
-    subtotal: 79,
-    delivery_fee: 0,
-    gst_amount: 3.95,
-    total_paid: 82.95,
-    total_protein_grams: 239,
-    sms_opt_in: true,
-    items: [
-      {
-        menu_item_id: "item-nsm-02",
-        sku: "NSM-02",
-        name: "Charred Kabab Protein Bowl",
-        quantity: 1,
-        unit_price: 31,
-        protein_grams: 105,
-        protein_choice: "Beef & Chicken",
-      },
-      {
-        menu_item_id: "item-nsm-04",
-        sku: "NSM-04",
-        name: "Al Forno Protein Pasta Tray",
-        quantity: 1,
-        unit_price: 34,
-        protein_grams: 110,
-        protein_choice: "Chicken",
-      },
-      {
-        menu_item_id: "item-nsm-06",
-        sku: "NSM-06",
-        name: "Greek-Yogurt Tiramisu Tray",
-        quantity: 1,
-        unit_price: 14,
-        protein_grams: 24,
-      },
-    ],
-    created_at: "2026-12-17T19:08:45Z",
-  },
-];
-
-const initialWaitlist: WaitlistSubscriber[] = [
-  {
-    id: "wl-1",
-    first_name: "Maya",
-    phone_e164: "+14035550111",
-    email: "maya.t@calgary.ca",
-    preferred_zone: "NW",
-    vip_number: 138,
-    status: "ACTIVE",
-    created_at: "2026-12-10T18:10:00Z",
-    last_notified_at: "2026-12-17T18:45:00Z",
-  },
-  {
-    id: "wl-2",
-    first_name: "Liam",
-    phone_e164: "+14035550122",
-    email: "liam.g@example.ca",
-    preferred_zone: "CENTRAL",
-    vip_number: 139,
-    status: "ACTIVE",
-    created_at: "2026-12-11T21:45:00Z",
-    last_notified_at: "2026-12-17T18:45:00Z",
-  },
-];
-
-const initialFeedback: FeedbackEntry[] = [
-  {
-    id: "fb-1",
-    order_number: "NSM-1019",
-    customer_name: "Darius K.",
-    rating: 5,
-    message: "5 — Steak frites stayed crisp and juicy. Saturday afternoon pickup was super easy!",
-    received_at: "2026-12-13T18:04:00Z",
-  },
-];
-
-function createSeedSnapshot(): DropStoreSnapshot {
-  const drop1 = structuredClone(initialDrop);
-  const drop2: DropConfig = {
-    ...structuredClone(initialDrop),
-    id: "drop-02",
-    title: "Batch #02 — Holiday Weekend Drop",
-    drop_number: 2,
-    status: "WAITLIST",
-    drop_opens_at: "2026-12-24T19:00:00Z", // Thu Dec 24 12:00 PM MST
-    drop_closes_at: "2026-12-25T19:00:00Z", // Fri Dec 25 12:00 PM MST
-    service_date: "2026-12-26T19:30:00Z", // Sat Dec 26 12:30 PM MST
-    service_date_label: "Saturday, Dec 26",
-    booked_delivery_stops: 0,
-  };
+export function buildLaunchDropConfig(): DropConfig {
+  const cycle = getNextWeeklyCycle();
   return {
-    active_drop_id: drop1.id,
-    drops: [drop1, drop2],
-    drop: drop1,
-    menu: structuredClone(initialMenu),
-    slots: structuredClone(initialSlots),
-    orders: structuredClone(initialOrders),
-    waitlist: structuredClone(initialWaitlist),
-    feedback: structuredClone(initialFeedback),
+    id: "drop-01",
+    title: `Batch #01 — ${cycle.serviceDateLabel}`,
+    drop_number: 1,
+    status: "LIVE",
+    drop_opens_at: cycle.opensAtIso,
+    drop_closes_at: cycle.closesAtIso,
+    service_date: cycle.serviceDateIso,
+    service_date_label: cycle.serviceDateLabel,
+    pickup_location_label: "Permitted Calgary Commercial Kitchen • 16 Ave & Centre St N",
+    weekly_box_cap: 60,
+    max_boxes_per_order: 4,
+    max_delivery_stops: 15,
+    booked_delivery_stops: 0,
+    free_delivery_threshold: 75,
+    flat_delivery_fee: 7,
+    gst_rate: 0.05,
+    active_payment_provider: "SQUARE",
+    coming_soon_enabled: false,
   };
 }
 
 /**
- * Loads the authoritative store snapshot from Private Vercel Blob (in production)
- * or local JSON file (in dev). Seeds once if empty.
+ * Focused v2.0 Launch Menu:
+ * 3 Hot Mains + 1 Mom's Dessert + 2 High-Margin Add-Ons + 1 Sauce/Spice Side (7 SKUs)
+ * Every calorie count matches exact Atwater macro math: (4 × P) + (4 × C) + (9 × F).
  */
+export const LAUNCH_MENU_V2: MenuItem[] = [
+  {
+    id: "item-nsm-01",
+    sku: "NSM-01",
+    name: "Charred Beef & Saffron Chicken Bowl",
+    slug: "charred-beef-saffron-chicken-bowl",
+    tagline: "Flame-Grilled Medallions, Saffron Rice & Crispy Tahdig Sleeve",
+    description:
+      "360g cooked flame-grilled beef medallions and saffron-marinated chicken over fragrant basmati rice, roasted tomatoes, and sumac onions — with crispy golden saffron rice crust (tahdig) packed in a separate dry sleeve so it stays crunchy.",
+    category: "MAIN_BOX",
+    base_price: 31,
+    protein_grams: 102,
+    carbs_grams: 84,
+    fat_grams: 34,
+    calories: 1050, // 4(102) + 4(84) + 9(34) = 408 + 336 + 306 = 1,050
+    servings_per_box: 2,
+    vessel_type: "KRAFT_24OZ",
+    vessel_label: "24 oz Wide Kraft Bowl + Dry Tahdig Sleeve",
+    prep_weights_grams: {
+      "Charred Beef / Saffron Chicken (g)": 360,
+      "Saffron Basmati & Dry Tahdig Sleeve (g)": 260,
+    },
+    reheating_instructions:
+      "Ready to eat hot right away. If reheating later, keep the dry tahdig sleeve out, warm the bowl covered for 2 min, then snap the crispy tahdig on top.",
+    serving_style: "Eat Hot Now",
+    halal_available: true,
+    allergens:
+      "Gluten-Free & Dairy-Free recipe. Prepared in a commercial kitchen that handles wheat, dairy, egg, sesame & nuts.",
+    image_url: "/images/nsm-01-kabab-bowl-real.jpg",
+    is_active: true,
+    sort_order: 1,
+    initial_cap: 22,
+    sold_qty: 0,
+    protein_choices: ["Beef & Chicken", "Charred Beef", "Saffron Chicken"],
+  },
+  {
+    id: "item-nsm-02",
+    sku: "NSM-02",
+    name: "Crispy Square Pan Pizza (10×18)",
+    slug: "crispy-square-pan-pizza",
+    tagline: "Caramelized Crispy Cheese Edges & Whipped Ricotta",
+    description:
+      "Thick, airy golden-edged square pan pizza par-baked so the crust snaps crisp in your oven, loaded with 250g flame-grilled Alberta sirloin or saffron chicken, creamy whipped ricotta dollops, bright tomato sauce, and fresh basil.",
+    category: "MAIN_BOX",
+    base_price: 39,
+    protein_grams: 112,
+    carbs_grams: 116,
+    fat_grams: 48,
+    calories: 1344, // 4(112) + 4(116) + 9(48) = 448 + 464 + 432 = 1,344
+    servings_per_box: 2,
+    vessel_type: "SQUARE_BOX",
+    vessel_label: "Matte Square Pizza Box",
+    prep_weights_grams: {
+      "Par-Baked Square Pan Crust": 1,
+      "Grilled Sirloin / Saffron Chicken (g)": 250,
+      "Whipped Ricotta & Tomato Base (g)": 180,
+    },
+    reheating_instructions:
+      "Par-baked for crisp travel: slide slices directly onto a 450°F oven rack or air fryer for 6–8 minutes until the bottom snaps golden and edges sizzle.",
+    serving_style: "Oven / Air-Fryer Finish in 8 Mins",
+    halal_available: true,
+    allergens: "Contains: Wheat/Gluten, Dairy.",
+    image_url: "/images/nsm-02-square-pizza-real.jpg",
+    is_active: true,
+    sort_order: 2,
+    initial_cap: 18,
+    sold_qty: 0,
+    protein_choices: ["Half & Half", "Grilled Sirloin", "Saffron Chicken"],
+  },
+  {
+    id: "item-nsm-03",
+    sku: "NSM-03",
+    name: "Baked Rigatoni Protein Tray",
+    slug: "baked-rigatoni-protein-tray",
+    tagline: "2.2 lb Oven-Baked High-Protein Rigatoni & Ricotta Cream",
+    description:
+      "2.2 lb bubbling high-protein rigatoni baked in slow-simmered roasted tomato & whipped ricotta cream, stacked with 280g flame-charred beef or chicken, fresh basil, and melted mozzarella. Holds heat better than anything on earth.",
+    category: "MAIN_BOX",
+    base_price: 34,
+    protein_grams: 108,
+    carbs_grams: 110,
+    fat_grams: 38,
+    calories: 1214, // 4(108) + 4(110) + 9(38) = 432 + 440 + 342 = 1,214
+    servings_per_box: 2,
+    vessel_type: "FOIL_TRAY",
+    vessel_label: "Oven-Safe Foil Pan",
+    prep_weights_grams: {
+      "Oven-Safe Foil Pasta Tray (2.2 lb)": 1,
+      "Charred Beef / Chicken (g)": 280,
+      "Roasted Tomato-Ricotta Cream (g)": 300,
+    },
+    reheating_instructions:
+      "Ready to eat hot right away. For later meal prep, remove lid and warm directly in the foil pan at 400°F for 8–10 minutes until bubbling.",
+    serving_style: "Eat Hot Now",
+    halal_available: true,
+    allergens: "Contains: Wheat/Gluten, Dairy.",
+    image_url: "/images/nsm-03-baked-rigatoni-real.jpg",
+    is_active: true,
+    sort_order: 3,
+    initial_cap: 20,
+    sold_qty: 0,
+    protein_choices: ["Beef & Chicken", "Charred Beef", "Saffron Chicken"],
+  },
+  {
+    id: "item-nsm-04",
+    sku: "NSM-04",
+    name: "Lighter Espresso Tiramisu Tray",
+    slug: "lighter-espresso-tiramisu-tray",
+    tagline: "Mom’s Signature Shareable Tray • Greek-Yogurt & Mascarpone Cream",
+    description:
+      "Two generous shareable squares crafted by Mom with velvety Greek-yogurt & mascarpone espresso cream, dark-roast soaked biscuits, and Dutch cocoa dusting. Rich, creamy, and noticeably lighter.",
+    category: "DESSERT",
+    base_price: 14,
+    protein_grams: 22,
+    carbs_grams: 46,
+    fat_grams: 18,
+    calories: 434, // 4(22) + 4(46) + 9(18) = 88 + 184 + 162 = 434
+    servings_per_box: 2,
+    vessel_type: "DESSERT_CARTON",
+    vessel_label: "Shareable Dessert Tray",
+    prep_weights_grams: {
+      "Mom's Tiramisu Share Tray (2 Squares)": 1,
+    },
+    reheating_instructions: "Serve chilled straight from the fridge. Best enjoyed within 48 hours.",
+    serving_style: "Serve Chilled",
+    halal_available: false,
+    allergens: "Contains: Wheat/Gluten, Dairy, Egg.",
+    image_url: "/images/nsm-04-tiramisu-real.jpg",
+    is_active: true,
+    sort_order: 4,
+    initial_cap: 20,
+    sold_qty: 0,
+  },
+  {
+    id: "item-nsm-05",
+    sku: "NSM-05",
+    name: "Mama’s Hearth Flatbread Twin-Pack",
+    slug: "mamas-hearth-flatbread-twin-pack",
+    tagline: "2 Warm Blistered Flatbread Loaves (Mom’s Lane)",
+    description:
+      "Two fresh hearth-baked blistered flatbread loaves brushed with extra-virgin olive oil and flaky sea salt. Built for tearing and dipping into baked rigatoni or garlic-herb yogurt.",
+    category: "ADD_ON",
+    base_price: 8,
+    protein_grams: 18,
+    carbs_grams: 80,
+    fat_grams: 16,
+    calories: 536, // 4(18) + 4(80) + 9(16) = 72 + 320 + 144 = 536 (honest olive-oil fat!)
+    servings_per_box: 2,
+    vessel_type: "KRAFT_BREAD_BAG",
+    vessel_label: "Kraft Bread Bag",
+    prep_weights_grams: {
+      "Hearth Flatbread Loaf": 2,
+    },
+    reheating_instructions:
+      "Warm directly on a 425°F oven rack for 3 minutes for a crackling blistered crust.",
+    serving_style: "Oven Finish in 3 Mins",
+    halal_available: false,
+    allergens: "Contains: Wheat/Gluten. May contain traces of Sesame.",
+    image_url: "/images/nsm-05-flatbread-tear-real.jpg",
+    is_active: true,
+    sort_order: 5,
+    initial_cap: 25,
+    sold_qty: 0,
+  },
+  {
+    id: "item-nsm-06",
+    sku: "NSM-06",
+    name: "Extra 200g Grilled Protein Cup",
+    slug: "extra-200g-grilled-protein-cup",
+    tagline: "Cooked Weight • Best $/g Protein Boost on the Menu",
+    description:
+      "A clean 200g (cooked weight) side cup of live-fire AAA Alberta sirloin cubes, saffron chicken, or half & half. Effortlessly push any shareable box past 155g total protein.",
+    category: "ADD_ON",
+    base_price: 15,
+    protein_grams: 56,
+    carbs_grams: 2,
+    fat_grams: 10,
+    calories: 322, // 4(56) + 4(2) + 9(10) = 224 + 8 + 90 = 322
+    servings_per_box: 2,
+    vessel_type: "KRAFT_12OZ_CUP",
+    vessel_label: "12 oz Kraft Side Cup",
+    prep_weights_grams: {
+      "Extra Grilled Protein Cooked (g)": 200,
+    },
+    reheating_instructions:
+      "Ready to eat hot right away, or warm in a hot skillet for 60 seconds.",
+    serving_style: "Eat Hot Now",
+    halal_available: true,
+    allergens:
+      "Gluten-Free & Dairy-Free recipe. Prepared in a shared commercial kitchen.",
+    image_url: "/images/nsm-06-protein-cup-real.jpg",
+    is_active: true,
+    sort_order: 6,
+    initial_cap: 25,
+    sold_qty: 0,
+    protein_choices: ["Half & Half", "Grilled Sirloin", "Saffron Chicken"],
+  },
+  {
+    id: "item-nsm-07",
+    sku: "NSM-07",
+    name: "House Sauce & Spice Duo",
+    slug: "house-sauce-spice-duo",
+    tagline: "Garlic-Herb Cucumber Yogurt + Charred Chili Oil (2 × 2 oz)",
+    description:
+      "Cool, bright garlic-herb cucumber yogurt (mast-o-khiar) paired with warm charred chili oil — customize your dip and heat level on any bowl, pizza, or flatbread.",
+    category: "ADD_ON",
+    base_price: 2,
+    protein_grams: 4,
+    carbs_grams: 5,
+    fat_grams: 10,
+    calories: 126, // 4(4) + 4(5) + 9(10) = 16 + 20 + 90 = 126
+    servings_per_box: 2,
+    vessel_type: "DELI_SAUCE_DUO",
+    vessel_label: "2 × 2 oz Deli Sauce Cups",
+    prep_weights_grams: {
+      "Garlic-Herb Yogurt Cup (2 oz)": 1,
+      "Charred Chili Oil Cup (2 oz)": 1,
+    },
+    reheating_instructions: "Serve cool yogurt & room-temp chili oil right on top.",
+    serving_style: "Ready to Dip",
+    halal_available: false,
+    allergens: "Contains: Dairy (Yogurt).",
+    image_url: "/images/nsm-07-sauce-duo-real.jpg",
+    is_active: true,
+    sort_order: 7,
+    initial_cap: 40,
+    sold_qty: 0,
+  },
+];
+
+/**
+ * Dual Saturday Pickup Waves (NO residential driveway pickup; NO dead-zone 2:45–4:15 PM slot!):
+ * Wave 1 — Lunch / Post-Workout: 12:30 PM – 2:30 PM
+ * Wave 2 — Saturday Dinner / Sunday Meal Prep: 4:30 PM – 6:30 PM
+ */
+export function buildDefaultSlotsV2(dropId: string): PickupSlot[] {
+  return [
+    {
+      id: `slot-${dropId}-1230`,
+      drop_id: dropId,
+      tier: "KITCHEN_PICKUP",
+      wave: "LUNCH",
+      label: "12:30 PM – 1:30 PM (Lunch Wave)",
+      window_start: "12:30",
+      window_end: "13:30",
+      max_capacity: 15,
+      booked_count: 0,
+      is_hidden: false,
+    },
+    {
+      id: `slot-${dropId}-1330`,
+      drop_id: dropId,
+      tier: "KITCHEN_PICKUP",
+      wave: "LUNCH",
+      label: "1:30 PM – 2:30 PM (Post-Workout)",
+      window_start: "13:30",
+      window_end: "14:30",
+      max_capacity: 15,
+      booked_count: 0,
+      is_hidden: false,
+    },
+    {
+      id: `slot-${dropId}-1630`,
+      drop_id: dropId,
+      tier: "KITCHEN_PICKUP",
+      wave: "DINNER",
+      label: "4:30 PM – 5:30 PM (Dinner Wave)",
+      window_start: "16:30",
+      window_end: "17:30",
+      max_capacity: 15,
+      booked_count: 0,
+      is_hidden: false,
+    },
+    {
+      id: `slot-${dropId}-1730`,
+      drop_id: dropId,
+      tier: "KITCHEN_PICKUP",
+      wave: "DINNER",
+      label: "5:30 PM – 6:30 PM (Dinner / Prep)",
+      window_start: "17:30",
+      window_end: "18:30",
+      max_capacity: 15,
+      booked_count: 0,
+      is_hidden: false,
+    },
+  ];
+}
+
+function createCleanSeedSnapshot(): DropStoreSnapshot {
+  const drop1 = buildLaunchDropConfig();
+  return {
+    active_drop_id: drop1.id,
+    drops: [drop1],
+    drop: drop1,
+    menu: structuredClone(LAUNCH_MENU_V2),
+    slots: buildDefaultSlotsV2(drop1.id),
+    orders: [],
+    waitlist: [],
+    feedback: [],
+  };
+}
+
 export async function getStoreAsync(): Promise<DropStoreSnapshot> {
   const existing = await readPersistedSnapshot();
   if (existing) {
     return existing;
   }
-  const seeded = createSeedSnapshot();
+  const seeded = createCleanSeedSnapshot();
   await writePersistedSnapshot(seeded);
   return seeded;
 }
@@ -676,19 +512,17 @@ export async function reserveAndCreateOrder(input: CreateOrderInput): Promise<{
     deliveryFee =
       subtotal >= store.drop.free_delivery_threshold ? 0 : store.drop.flat_delivery_fee;
   } else {
-    slot = store.slots.find(
-      (s) => s.id === input.pickup_slot_id && s.drop_id === store.active_drop_id
-    ) || store.slots.find((s) => s.id === input.pickup_slot_id);
+    slot =
+      store.slots.find(
+        (s) => s.id === input.pickup_slot_id && s.drop_id === store.active_drop_id
+      ) || store.slots.find((s) => s.id === input.pickup_slot_id);
     if (!slot && !input.bypass_live_check) {
-      return { ok: false, error: "Please select a Saturday afternoon pickup window." };
+      return { ok: false, error: "Please select a Saturday pickup window." };
     }
     if (slot && !input.bypass_live_check && slot.booked_count >= slot.max_capacity) {
       return {
         ok: false,
-        error:
-          slot.tier === "VIP_NW_EXPRESS"
-            ? "NW Calgary VIP Express (max 5 cars/drop) is full. Please choose Saturday Kitchen Pickup."
-            : `Window ${slot.label} just filled up. Please pick another Saturday afternoon slot.`,
+        error: `Window ${slot.label} just filled up. Please choose another Saturday window.`,
       };
     }
   }
@@ -702,9 +536,6 @@ export async function reserveAndCreateOrder(input: CreateOrderInput): Promise<{
     store.drop.booked_delivery_stops += 1;
   } else if (slot) {
     slot.booked_count += 1;
-    if (slot.tier === "VIP_NW_EXPRESS" && slot.booked_count >= slot.max_capacity) {
-      slot.is_hidden = true;
-    }
   }
 
   const gstAmount = Number(((subtotal + deliveryFee) * store.drop.gst_rate).toFixed(2));
@@ -780,7 +611,7 @@ export async function addWaitlistSubscriber(input: {
       totalWaitlist: store.waitlist.filter((w) => w.status === "ACTIVE").length,
     };
   }
-  const maxVip = store.waitlist.reduce((m, w) => Math.max(m, w.vip_number || 137), 137);
+  const maxVip = store.waitlist.reduce((m, w) => Math.max(m, w.vip_number || 0), 0);
   const sub: WaitlistSubscriber = {
     id: `wl-${Date.now()}`,
     first_name: input.first_name?.trim() || undefined,

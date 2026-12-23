@@ -54,12 +54,12 @@ export async function sendWaitlistEmails(sub: WaitlistSubscriber): Promise<boole
       <p style="font-size: 14px; line-height: 1.6; color: #3D3935;">
         Hi ${sub.first_name || "there"},<br/><br/>
         You're officially on Nasim's Weekly VIP Early-Access List (${sub.preferred_zone} Calgary).
-        Every Wednesday at <strong>11:00 AM MST</strong> — 1 full hour before our 48-hour public pre-order opens at noon — you'll get our private drop link so you can claim your Saturday afternoon boxes before they sell out.
+        Every <strong>Tuesday at 6:00 PM MST</strong> you'll get a first look at Saturday's menu, and every <strong>Wednesday at 11:00 AM MST</strong> — 1 full hour before our 48-hour public pre-order opens at noon — you'll receive our private drop link so you can claim your Saturday boxes before they sell out.
       </p>
       <p style="margin-top: 20px;">
         <a href="https://nasims.ca" style="display: inline-block; background: #C85A32; color: #FFFFFF; text-decoration: none; font-weight: 700; padding: 12px 20px; border-radius: 10px; font-size: 14px;">View This Week's Menu</a>
       </p>
-      <p style="font-size: 12px; color: #6A645E; margin-top: 24px;">Questions? Reply directly to this email (${PUBLIC_CONTACT_EMAIL}).</p>
+      <p style="font-size: 12px; color: #6A645E; margin-top: 24px;">Questions or catering for 15+? Reply directly to ${PUBLIC_CONTACT_EMAIL} or call/text 587-401-0456.</p>
     </div>
   `;
 
@@ -117,8 +117,6 @@ export async function sendOrderConfirmationEmails(params: {
   const handoffSummary =
     order.fulfillment_type === "ZONE_DELIVERY"
       ? `<strong>Calgary Zone Delivery (${order.delivery_zone}):</strong> ${order.delivery_address} (${order.postal_code})`
-      : order.fulfillment_type === "VIP_NW_PICKUP"
-      ? `<strong>NW Calgary VIP Express Pickup:</strong> ${order.pickup_slot_label} (Exact NW address texted 2 hours prior)`
       : `<strong>Saturday Kitchen Pickup:</strong> ${order.pickup_slot_label} at ${pickupLocationLabel}`;
 
   const reheatHtml = reheatingGuides
@@ -128,7 +126,7 @@ export async function sendOrderConfirmationEmails(params: {
   const customerHtml = `
     <div style="font-family: Inter, system-ui, sans-serif; max-width: 600px; margin: 0 auto; background: #F6F1E9; color: #1F1D1B; padding: 28px; border-radius: 16px;">
       <p style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; color: #C85A32; margin: 0;">Order Confirmed • ${order.order_number} (${order.bag_number})</p>
-      <h1 style="font-size: 24px; margin: 8px 0 12px;">See you ${serviceDateLabel} afternoon, ${order.customer_name}!</h1>
+      <h1 style="font-size: 24px; margin: 8px 0 12px;">See you ${serviceDateLabel}, ${order.customer_name}!</h1>
       <p style="font-size: 14px; color: #3D3935;">${handoffSummary}</p>
 
       <table style="width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 14px;">
@@ -145,7 +143,7 @@ export async function sendOrderConfirmationEmails(params: {
       </div>
 
       <p style="font-size: 12px; color: #6A645E; margin-top: 20px;">
-        Cancellation Policy: Refundable &gt;24 hours before Saturday pickup (minus card processing fee); non-refundable within 24 hours. Running &gt;15 min late? Reply to this email or text us!
+        Cancellation Policy: Refundable &gt;24 hours before Saturday pickup (minus card processing fee); non-refundable within 24 hours. Running &gt;15 min late? Reply to ${PUBLIC_CONTACT_EMAIL} or call/text 587-401-0456!
       </p>
     </div>
   `;

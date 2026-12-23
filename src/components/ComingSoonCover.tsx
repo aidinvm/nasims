@@ -49,7 +49,7 @@ export function ComingSoonCover({ headline, message }: ComingSoonCoverProps) {
   return (
     <main className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[#1F1D1B] px-4 py-12 text-[#F6F1E9]">
       <Image
-        src="/images/hero-feast.jpg"
+        src="/images/hero-real-scale.jpg"
         alt="Nasim's Calgary"
         fill
         priority
@@ -169,6 +169,13 @@ export function ComingSoonCover({ headline, message }: ComingSoonCoverProps) {
             className="text-[#E2B660] underline underline-offset-4"
           >
             hello@nasims.ca
+          </a>{" "}
+          • Catering (15+):{" "}
+          <a
+            href="tel:+15874010456"
+            className="text-[#E2B660] underline underline-offset-4"
+          >
+            587-401-0456
           </a>
         </p>
       </div>

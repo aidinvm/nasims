@@ -13,8 +13,6 @@ export default async function HomePage({
   const store = await getStoreAsync();
   const params = await searchParams;
 
-  // If Coming Soon Cover Page is enabled, show it to all public visitors.
-  // Signed-in operators can still inspect the live landing page at /?preview=1
   const isComingSoon = Boolean(store.drop.coming_soon_enabled);
   const adminBypass =
     isComingSoon && params?.preview === "1" && (await isAdminAuthenticated());
@@ -28,14 +26,13 @@ export default async function HomePage({
     );
   }
 
-  const activeSlots = store.slots.filter((s) => s.drop_id === store.active_drop_id);
-  const pool = activeSlots.length > 0 ? activeSlots : store.slots;
-  const visibleSlots = pool.filter((s) => {
-    if (s.tier === "VIP_NW_EXPRESS" && (s.is_hidden || s.booked_count >= s.max_capacity)) {
-      return false;
-    }
-    return true;
-  });
+  const activeSlots = store.slots.filter(
+    (s) => s.drop_id === store.active_drop_id && s.tier === "KITCHEN_PICKUP" && !s.is_hidden
+  );
+  const pool =
+    activeSlots.length > 0
+      ? activeSlots
+      : store.slots.filter((s) => s.tier === "KITCHEN_PICKUP" && !s.is_hidden);
 
   return (
     <>
@@ -52,7 +49,7 @@ export default async function HomePage({
         initialMenu={store.menu
           .filter((m) => m.is_active)
           .sort((a, b) => a.sort_order - b.sort_order)}
-        initialSlots={visibleSlots}
+        initialSlots={pool}
         initialWaitlistCount={store.waitlist.filter((w) => w.status === "ACTIVE").length}
       />
     </>

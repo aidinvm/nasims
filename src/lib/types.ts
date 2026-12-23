@@ -15,12 +15,11 @@ export type VesselType =
   | "FOIL_TRAY"
   | "DESSERT_CARTON"
   | "KRAFT_BREAD_BAG"
-  | "KRAFT_12OZ_CUP";
+  | "KRAFT_12OZ_CUP"
+  | "DELI_SAUCE_DUO";
 
-export type FulfillmentType =
-  | "KITCHEN_PICKUP"
-  | "ZONE_DELIVERY"
-  | "VIP_NW_PICKUP";
+/** Strictly AHS AR 31/2006 & Calgary Bylaw 1P2007 compliant — NO residential driveway pickup */
+export type FulfillmentType = "KITCHEN_PICKUP" | "ZONE_DELIVERY";
 
 export type PaymentStatus = "PENDING" | "PAID" | "REFUNDED" | "FAILED";
 
@@ -39,8 +38,6 @@ export type PaymentProviderId =
   | "STRIPE"
   | "INTERAC_ETRANSFER";
 
-export type ProteinOption = "Beef" | "Chicken" | "Beef & Chicken";
-
 export interface MenuItem {
   id: string;
   sku: string;
@@ -50,6 +47,7 @@ export interface MenuItem {
   description: string;
   category: MenuCategory;
   base_price: number;
+  /** Exact macro-math verified: calories = 4*protein + 4*carbs + 9*fat */
   protein_grams: number;
   calories: number;
   carbs_grams: number;
@@ -59,18 +57,22 @@ export interface MenuItem {
   vessel_label: string;
   prep_weights_grams: Record<string, number>;
   reheating_instructions: string;
+  serving_style?: string;
+  halal_available?: boolean;
+  allergens?: string;
   image_url: string;
   is_active: boolean;
   sort_order: number;
   initial_cap: number;
   sold_qty: number;
-  protein_choices?: ProteinOption[];
+  protein_choices?: string[];
 }
 
 export interface PickupSlot {
   id: string;
   drop_id: string;
-  tier: "KITCHEN_PICKUP" | "VIP_NW_EXPRESS";
+  tier: "KITCHEN_PICKUP";
+  wave?: "LUNCH" | "DINNER";
   label: string;
   window_start: string;
   window_end: string;
@@ -93,7 +95,6 @@ export interface DropConfig {
   max_boxes_per_order?: number;
   max_delivery_stops: number;
   booked_delivery_stops: number;
-  max_vip_home_cars: number;
   free_delivery_threshold: number;
   flat_delivery_fee: number;
   gst_rate: number;
@@ -177,13 +178,6 @@ export interface CustomerSummary {
   lastDropId: string;
 }
 
-/**
- * Multi-Week Persistent Store:
- * - `drops[]` stores EVERY weekly period (past archived weeks, active week, future scheduled weeks)
- * - `active_drop_id` points to the week currently live/featured on nasims.ca
- * - `drop` mirrors the active drop for backwards compatibility
- * - Every Order and PickupSlot belongs to a specific `drop_id` so weekly data is NEVER lost
- */
 export interface DropStoreSnapshot {
   active_drop_id: string;
   drops: DropConfig[];

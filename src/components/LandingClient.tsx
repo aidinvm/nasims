@@ -12,22 +12,19 @@ import {
   ChevronDown,
   Clock,
   Flame,
-  MapPin,
+  Info,
+  Mail,
   PackageCheck,
+  Phone,
   Plus,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
   Truck,
+  Users,
   UtensilsCrossed,
 } from "lucide-react";
-import {
-  DropConfig,
-  MenuCategory,
-  MenuItem,
-  PickupSlot,
-  ProteinOption,
-} from "@/lib/types";
+import { DropConfig, MenuCategory, MenuItem, PickupSlot } from "@/lib/types";
 import { downloadDropCalendarReminder } from "@/lib/calendarIcs";
 import { getEffectiveStoreState } from "@/lib/dropWindow";
 import { CountdownPill } from "./CountdownPill";
@@ -43,23 +40,27 @@ interface LandingClientProps {
 const FAQS = [
   {
     q: "How big is each box? Does it really feed 2 people?",
-    a: "Yes. Every Main Box packs 95g–115g of clean protein (about 48g–58g per person) with generous sides — built to satisfy two hungry adults or give one athlete two full high-protein meals.",
+    a: "Yes. Every Main Box packs 102g–112g of clean protein (about 51g–56g per person) with generous sides — priced from $15.50 per person and built to satisfy two hungry adults or give one athlete two full high-protein meals.",
+  },
+  {
+    q: "Is your beef and chicken Halal?",
+    a: "Yes — Halal-certified Alberta beef and chicken are available on every meat dish. Each meat card is marked Halal Available, and you can also leave a Halal confirmation note at checkout.",
   },
   {
     q: "Why is ordering open for 48 hours (Wed Noon – Fri Noon)?",
-    a: "We cook strictly to order in a single 60-box batch using fresh AAA Alberta beef and locally sourced ingredients. Opening 48 hours ahead (Wed 12 PM – Fri 12 PM, with VIPs getting 1-hour early access at Wed 11 AM) gives you plenty of time to order while letting us source exact cuts Friday afternoon and fire everything fresh Saturday morning.",
+    a: "We cook strictly to order in a single 60-box batch. Menu previews go out Tuesday at 6:00 PM MST, VIP members get 1-hour early access Wednesday at 11:00 AM MST, and public ordering runs Wednesday 12:00 PM – Friday 12:00 PM MST so we can source fresh cuts Friday afternoon and fire everything fresh Saturday morning.",
   },
   {
-    q: "What is NW Calgary VIP Express Pickup?",
-    a: "It’s a fast, no-line NW Calgary driveway/porch handoff for NW regulars between 1:00 PM and 3:00 PM Saturday. Pull up, text HERE, and we bring your insulated bag out in 20 seconds. Strictly capped at 5 cars per drop to keep our neighbourhood quiet & City of Calgary compliant; exact NW address is texted 2 hours before pickup.",
+    q: "Which Saturday pickup wave should I pick — Lunch or Dinner?",
+    a: "Wave 1 (12:30 PM – 2:30 PM) is built for Saturday lunch and post-workout fuel. Wave 2 (4:30 PM – 6:30 PM) is ideal for Saturday family dinner or Sunday meal prep. Every dish card clearly states whether it is Eat Hot Now or a crisp 8-minute Oven / Air-Fryer Finish.",
   },
   {
     q: "What is your cancellation & late-pickup policy?",
-    a: "Orders cancelled more than 24 hours before Saturday pickup are refundable (minus non-refundable card processing fees). Within 24 hours, orders are non-refundable because ingredients are already sourced and prepped. Running more than 15 minutes late on Saturday? Just text us and we'll hold your insulated bag safely.",
+    a: "Orders cancelled more than 24 hours before Saturday pickup are refundable (minus non-refundable card processing fees). Within 24 hours, orders are non-refundable because ingredients are already sourced and prepped. Running more than 15 minutes late? Call or text 587-401-0456 and we’ll hold your bag safely.",
   },
   {
     q: "Are you AHS permitted and food-safety certified?",
-    a: "100%. All meals are prepared fresh Saturday morning in a permitted Calgary commercial food-service kitchen by an Alberta Certified Food Handler, sealed hot at ≥ 60°C in full compliance with AHS Food Regulation AR 31/2006.",
+    a: "100%. All meals are prepared fresh Saturday morning in a permitted Calgary commercial kitchen by an Alberta Certified Food Handler, hot-held and sealed at ≥ 60°C in strict compliance with AHS Food Regulation AR 31/2006.",
   },
 ];
 
@@ -75,7 +76,6 @@ export function LandingClient({
   const [waitlistCount, setWaitlistCount] = useState<number>(initialWaitlistCount);
 
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
-
   useEffect(() => {
     const t = setInterval(() => setNowMs(Date.now()), 1000);
     return () => clearInterval(t);
@@ -88,22 +88,22 @@ export function LandingClient({
   const isLive = windowInfo.isAcceptingOrders;
   const isUpcoming = windowInfo.state === "UPCOMING";
   const isSoldOut = windowInfo.state === "SOLD_OUT";
+  const activeServiceLabel = windowInfo.serviceDateLabel;
 
   const [categoryFilter, setCategoryFilter] = useState<"ALL" | MenuCategory>("ALL");
-  // Selected protein choice per SKU (only for dishes with Beef / Chicken / Beef & Chicken)
-  const [proteinChoiceBySku, setProteinChoiceBySku] = useState<
-    Record<string, ProteinOption>
-  >(() => {
-    const map: Record<string, ProteinOption> = {};
-    initialMenu.forEach((m) => {
-      if (m.protein_choices?.[0]) {
-        map[m.sku] = m.protein_choices[0];
-      }
-    });
-    return map;
-  });
+  const [proteinChoiceBySku, setProteinChoiceBySku] = useState<Record<string, string>>(
+    () => {
+      const map: Record<string, string> = {};
+      initialMenu.forEach((m) => {
+        if (m.protein_choices?.[0]) {
+          map[m.sku] = m.protein_choices[0];
+        }
+      });
+      return map;
+    }
+  );
 
-  const [openHeatingSku, setOpenHeatingSku] = useState<string | null>(null);
+  const [openDetailsSku, setOpenDetailsSku] = useState<string | null>(null);
   const [justAddedSku, setJustAddedSku] = useState<string | null>(null);
   const [capNotice, setCapNotice] = useState<string | null>(null);
   const [openFaqIdx, setOpenFaqIdx] = useState<number | null>(0);
@@ -156,17 +156,16 @@ export function LandingClient({
       ? Math.round(((totalMainCapacity - remainingMainBoxes) / totalMainCapacity) * 100)
       : 0;
 
-  const batchStatusLabel = isUpcoming
+  // Honest status pill: never show fake urgency when ordering is closed!
+  const headerStatusLabel = isUpcoming
     ? "Opens Wed 12:00 PM MST"
     : isSoldOut || remainingMainBoxes === 0
     ? "This Week Sold Out"
     : !isLive
-    ? "Ordering Closed • Next Wed 12 PM"
-    : claimedPct >= 75
-    ? "Almost Gone"
-    : claimedPct >= 45
-    ? "Running Low"
-    : "Drop Live Now";
+    ? "Next Drop Wed 12:00 PM"
+    : remainingMainBoxes < 10
+    ? "Less than 10 boxes left"
+    : `${remainingMainBoxes} boxes open`;
 
   const maxBoxesPerOrder = drop.max_boxes_per_order || 4;
   const cartMainBoxCount = cart
@@ -262,8 +261,33 @@ export function LandingClient({
 
   return (
     <div className="min-h-screen bg-[#2B3529] text-[#F6F1E9] pb-24 sm:pb-0">
+      {/* SLIM CATERING / TEAM ORDER UTILITY BAR */}
+      <div className="border-b border-[#F6F1E9]/10 bg-[#1F1D1B] px-4 py-2 text-center text-xs text-[#F6F1E9]/85">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-3 gap-y-1">
+          <span className="inline-flex items-center gap-1.5 font-semibold text-[#E2B660]">
+            <Users className="h-3.5 w-3.5" />
+            Feeding 15+ (Teams, Gyms, Office or Family)?
+          </span>
+          <a
+            href="tel:+15874010456"
+            className="inline-flex items-center gap-1 font-bold text-[#F6F1E9] underline decoration-[#E2B660]/60 underline-offset-2 hover:text-[#E2B660]"
+          >
+            <Phone className="h-3 w-3" />
+            587-401-0456
+          </a>
+          <span className="text-[#F6F1E9]/30">•</span>
+          <a
+            href="mailto:hello@nasims.ca?subject=Nasim's%20Calgary%20Catering%20Inquiry%20(15%2B%20Guests)"
+            className="inline-flex items-center gap-1 font-bold text-[#F6F1E9] underline decoration-[#E2B660]/60 underline-offset-2 hover:text-[#E2B660]"
+          >
+            <Mail className="h-3 w-3" />
+            Book Catering → hello@nasims.ca
+          </a>
+        </div>
+      </div>
+
       {/* STICKY CLEAN TOP BAR */}
-      <header className="sticky top-0 z-40 border-b border-[#F6F1E9]/10 bg-[#2B3529]/90 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-[#F6F1E9]/10 bg-[#2B3529]/95 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
           <Link href="/" className="flex items-center" aria-label="Nasim's Home">
             <Image
@@ -276,25 +300,32 @@ export function LandingClient({
             />
           </Link>
 
-          <nav className="hidden items-center gap-7 text-sm font-medium text-[#F6F1E9]/85 md:flex">
-            <a href="#how-it-works" className="transition hover:text-[#E2B660]">
-              How It Works
-            </a>
+          <nav className="hidden items-center gap-6 text-sm font-medium text-[#F6F1E9]/85 md:flex">
             <a href="#menu" className="transition hover:text-[#E2B660]">
               Menu
+            </a>
+            <a href="#the-kitchen" className="transition hover:text-[#E2B660]">
+              The Kitchen
             </a>
             <a href="#pickup-delivery" className="transition hover:text-[#E2B660]">
               Pickup & Delivery
             </a>
             <a href="#vip-list" className="transition hover:text-[#E2B660]">
-              VIP Early Access
+              VIP List
+            </a>
+            <a href="#catering" className="font-semibold text-[#E2B660] transition hover:text-white">
+              Catering (15+)
             </a>
           </nav>
 
           <div className="flex items-center gap-2.5">
-            <span className="hidden items-center gap-1.5 rounded-full border border-[#E2B660]/30 bg-[#1F1D1B]/60 px-3 py-1.5 text-xs font-semibold text-[#E2B660] lg:inline-flex">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-[#C85A32]" />
-              {batchStatusLabel}
+            <span className="hidden items-center gap-1.5 rounded-full border border-[#E2B660]/30 bg-[#1F1D1B]/60 px-3 py-1.5 text-xs font-semibold tabular-nums text-[#E2B660] lg:inline-flex">
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  isLive ? "animate-pulse bg-emerald-400" : "bg-[#C85A32]"
+                }`}
+              />
+              {headerStatusLabel}
             </span>
 
             <button
@@ -314,48 +345,48 @@ export function LandingClient({
         </div>
       </header>
 
-      {/* SECTION 1: HERO — HIGH CLARITY, REAL SCARCITY & 1-CLICK ACTION */}
+      {/* SECTION 1: REAL-SCALE HERO */}
       <section className="relative overflow-hidden bg-[#1F1D1B] py-14 sm:py-24">
         <Image
-          src="/images/hero-feast.jpg"
-          alt="Nasim's live-fire AAA Alberta sirloin, hearth-baked square pan pie, and saffron tahdig kabab bowl"
+          src="/images/hero-real-scale.jpg"
+          alt="Nasim's Calgary high-protein Saturday boxes in real takeout containers"
           fill
           priority
-          className="object-cover object-center opacity-55"
+          className="object-cover object-center opacity-50"
           sizes="100vw"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#1F1D1B] via-[#1F1D1B]/65 to-[#2B3529]/55" />
-        <div className="absolute inset-0 bg-gradient-to-r from-[#1F1D1B]/95 via-[#1F1D1B]/70 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#1F1D1B]/95 via-[#1F1D1B]/72 to-transparent" />
 
         <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6">
           <div className="max-w-2xl space-y-6">
-            {/* Urgency Eyebrow */}
             <div className="inline-flex flex-wrap items-center gap-2 rounded-full border border-[#E2B660]/35 bg-[#1F1D1B]/80 px-3.5 py-1.5 text-xs font-semibold text-[#E2B660] backdrop-blur-sm">
               <Flame className="h-3.5 w-3.5 text-[#C85A32]" />
-              <span>Calgary Weekly Food Drop • Strictly {totalMainCapacity} Boxes / Week</span>
+              <span>
+                Calgary Family Kitchen • {activeServiceLabel} Drop • Strictly 60 Boxes
+              </span>
             </div>
 
-            {/* Clean Display Headline */}
             <h1 className="text-4xl font-extrabold leading-[1.08] tracking-tight text-[#F6F1E9] sm:text-6xl">
-              Live-Fire Protein.
+              Protein First. Real Cuts.
               <br />
-              <span className="text-[#E2B660]">Ready Saturday Afternoon.</span>
+              <span className="text-[#E2B660]">Cooked Fresh Saturday.</span>
             </h1>
 
-            {/* Ultra-Clear Value Prop */}
             <p className="max-w-xl text-base leading-relaxed text-[#F6F1E9]/90 sm:text-lg">
-              Generous 2-person shareable boxes packed with{" "}
-              <strong className="font-semibold text-white">95g–115g of clean protein</strong>.
-              Order during our <strong className="font-semibold text-white">48-hour pre-order window</strong>{" "}
-              (Wed Noon – Fri Noon; VIPs get <strong className="font-semibold text-white">1-hour early access at 11:00 AM</strong>),
-              then pick up or get delivered hot Saturday afternoon starting at{" "}
-              <strong className="font-semibold text-white">12:30 PM</strong>.
+              2-person shareable boxes packed with{" "}
+              <strong className="font-semibold text-white">102g–112g of clean protein</strong>{" "}
+              starting at <strong className="font-semibold text-white">$15.50 / person</strong>.
+              Pre-order during our <strong className="font-semibold text-white">48-hour window</strong>{" "}
+              (Wed Noon – Fri Noon MST; VIPs Wed 11 AM) and pick up Saturday in our{" "}
+              <strong className="font-semibold text-white">Lunch (12:30–2:30 PM)</strong> or{" "}
+              <strong className="font-semibold text-white">Dinner (4:30–6:30 PM)</strong> wave.
             </p>
 
-            {/* Tight 24-Hr Countdown + Qualitative Batch Scarcity Meter */}
+            {/* Countdown + Honest Status */}
             <div className="space-y-3">
               <CountdownPill
-                targetIso={isLive ? drop.drop_closes_at : drop.drop_opens_at}
+                targetIso={isLive ? windowInfo.closesAtIso : windowInfo.opensAtIso}
                 fallbackDay={isLive ? "FRI" : "WED"}
                 labelPrefix={
                   isLive
@@ -365,52 +396,56 @@ export function LandingClient({
               />
 
               {isLive ? (
-                <div className="max-w-md rounded-2xl border border-[#F6F1E9]/15 bg-[#1F1D1B]/80 p-3.5 backdrop-blur-md">
+                <div className="max-w-md rounded-2xl border border-[#F6F1E9]/15 bg-[#1F1D1B]/85 p-3.5 backdrop-blur-md">
                   <div className="flex items-center justify-between text-xs font-semibold">
                     <span className="text-[#F6F1E9]/85">
-                      This Week’s Small-Batch Status
+                      {activeServiceLabel} Batch Availability
                     </span>
-                    <span className="font-bold text-[#E2B660]">
-                      {batchStatusLabel}
+                    <span className="font-bold text-[#E2B660] tabular-nums">
+                      {remainingMainBoxes === 0
+                        ? "Sold Out"
+                        : remainingMainBoxes < 10
+                        ? "Less than 10 boxes left"
+                        : `${remainingMainBoxes} of ${totalMainCapacity} boxes open`}
                     </span>
                   </div>
                   <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-[#3D4A3A]">
                     <div
                       className="h-full rounded-full bg-gradient-to-r from-[#C9963B] to-[#C85A32]"
-                      style={{ width: `${Math.max(18, claimedPct)}%` }}
+                      style={{ width: `${Math.max(8, claimedPct)}%` }}
                     />
                   </div>
                   <p className="mt-2 text-[11px] text-[#F6F1E9]/70">
-                    Limit {maxBoxesPerOrder} main boxes per order • Ordering locks Friday at
-                    noon MST or when the batch sells out.
+                    Limit {maxBoxesPerOrder} main boxes per order • Locks Friday at noon MST or
+                    when sold out.
                   </p>
                 </div>
               ) : (
                 <div className="max-w-lg rounded-2xl border border-[#E2B660]/40 bg-[#1F1D1B]/85 p-4 backdrop-blur-md">
                   <p className="text-xs font-bold uppercase tracking-wider text-[#E2B660]">
                     {isSoldOut
-                      ? "This Week’s Batch Sold Out"
+                      ? `${activeServiceLabel} Batch Sold Out`
                       : isUpcoming
-                      ? "Pre-Ordering Opens Wednesday at 12:00 PM MST"
+                      ? `Pre-Ordering for ${activeServiceLabel} Opens Wed 12:00 PM MST`
                       : "This Week’s 48-Hour Window Has Closed"}
                   </p>
                   <p className="mt-1 text-xs leading-relaxed text-[#F6F1E9]/85">
-                    Preview the full menu below right now so you know what to grab the second the
-                    countdown hits zero. Join our VIP list for{" "}
-                    <strong className="text-white">1-hour early access (Wed 11:00 AM MST)</strong>.
+                    Preview the full menu, macros, and pricing below right now. Join the VIP list
+                    for Tuesday 6 PM menu drops and{" "}
+                    <strong className="text-white">Wednesday 11:00 AM early access</strong>.
                   </p>
                 </div>
               )}
             </div>
 
-            {/* Primary CTAs */}
+            {/* CTAs */}
             <div className="flex flex-wrap items-center gap-3 pt-1">
               {isLive ? (
                 <a
                   href="#menu"
                   className="inline-flex items-center gap-2 rounded-2xl bg-[#C85A32] px-7 py-4 text-base font-bold text-[#F6F1E9] shadow-xl shadow-[#C85A32]/25 transition hover:bg-[#A94724]"
                 >
-                  Order Saturday’s Batch
+                  Order {activeServiceLabel}’s Batch
                   <ArrowDown className="h-4 w-4" />
                 </a>
               ) : (
@@ -419,13 +454,13 @@ export function LandingClient({
                   className="inline-flex items-center gap-2 rounded-2xl bg-[#C85A32] px-7 py-4 text-base font-bold text-[#F6F1E9] shadow-xl shadow-[#C85A32]/25 transition hover:bg-[#A94724]"
                 >
                   <BellRing className="h-4 w-4" />
-                  Join VIP Early-Access List
+                  Join VIP List (Wed 11 AM Access)
                 </a>
               )}
               <button
                 type="button"
                 onClick={() =>
-                  downloadDropCalendarReminder(drop.drop_opens_at, drop.title)
+                  downloadDropCalendarReminder(windowInfo.opensAtIso, drop.title)
                 }
                 className="inline-flex items-center gap-2 rounded-2xl border border-[#F6F1E9]/25 bg-[#1F1D1B]/70 px-5 py-4 text-sm font-semibold text-[#F6F1E9] backdrop-blur-sm transition hover:border-[#E2B660] hover:text-[#E2B660]"
               >
@@ -442,26 +477,26 @@ export function LandingClient({
               )}
             </div>
 
-            {/* 3-Item Trust Strip */}
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2 text-xs font-medium text-[#F6F1E9]/80">
+            {/* Honest Trust Strip */}
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-2 text-xs font-medium text-[#F6F1E9]/85">
               <span className="inline-flex items-center gap-1.5">
-                <Check className="h-4 w-4 text-[#E2B660]" />
-                95g–115g Clean Protein / Box
+                <Check className="h-4 w-4 text-emerald-400" />
+                Halal Alberta Beef & Chicken Available
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Check className="h-4 w-4 text-[#E2B660]" />
-                AHS Permitted Food Service
+                From $15.50 / Person (Feeds 2)
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Check className="h-4 w-4 text-[#E2B660]" />
-                Zero Seed Oils • Cooked Fresh Sat AM
+                AHS Permitted Commercial Kitchen
               </span>
             </div>
           </div>
         </div>
       </section>
 
-      {/* SECTION 2: HOW IT WORKS — CRAZY EASY 3-STEP FLOW */}
+      {/* SECTION 2: 3-STEP WEEKLY CADENCE */}
       <section
         id="how-it-works"
         className="border-y border-[#F6F1E9]/10 bg-[#232B21] py-12 sm:py-16"
@@ -474,12 +509,12 @@ export function LandingClient({
               </div>
               <div>
                 <h2 className="text-base font-bold text-[#F6F1E9]">
-                  Order in Our 48-Hr Window
+                  48-Hour Pre-Order Window
                 </h2>
-                <p className="mt-1 text-sm leading-relaxed text-[#F6F1E9]/75">
-                  Opens <strong>Wed 12:00 PM</strong> (<strong>11:00 AM</strong> for VIPs — 1 hour
-                  early!) and closes <strong>Fri 12:00 PM</strong> or when the 60-box batch sells
-                  out.
+                <p className="mt-1 text-sm leading-relaxed text-[#F6F1E9]/80">
+                  Menu preview drops <strong>Tue 6 PM</strong>. VIPs order{" "}
+                  <strong>Wed 11 AM</strong>; public opens <strong>Wed 12 PM – Fri 12 PM</strong>{" "}
+                  (capped at 60 boxes).
                 </p>
               </div>
             </div>
@@ -492,9 +527,9 @@ export function LandingClient({
                 <h2 className="text-base font-bold text-[#F6F1E9]">
                   Fired Fresh Saturday Morning
                 </h2>
-                <p className="mt-1 text-sm leading-relaxed text-[#F6F1E9]/75">
-                  Zero batch-frozen prep. We sear AAA Alberta beef, flame-grill kababs, and bake
-                  fresh in our AHS-permitted Calgary kitchen.
+                <p className="mt-1 text-sm leading-relaxed text-[#F6F1E9]/80">
+                  Fresh cuts sourced Friday afternoon. Mom, Dad, and I fire everything Saturday
+                  morning in our permitted Calgary commercial kitchen.
                 </p>
               </div>
             </div>
@@ -505,11 +540,11 @@ export function LandingClient({
               </div>
               <div>
                 <h2 className="text-base font-bold text-[#F6F1E9]">
-                  Hot Saturday Afternoon Handoff
+                  Two Saturday Pickup Waves
                 </h2>
-                <p className="mt-1 text-sm leading-relaxed text-[#F6F1E9]/75">
-                  Pick up hot starting <strong>12:30 PM Saturday</strong>, grab NW VIP Express,
-                  or get Calgary T2/T3 delivery straight to your door.
+                <p className="mt-1 text-sm leading-relaxed text-[#F6F1E9]/80">
+                  Choose <strong>Lunch / Post-Workout (12:30–2:30 PM)</strong>,{" "}
+                  <strong>Dinner / Meal Prep (4:30–6:30 PM)</strong>, or Calgary T2/T3 delivery.
                 </p>
               </div>
             </div>
@@ -517,20 +552,21 @@ export function LandingClient({
         </div>
       </section>
 
-      {/* SECTION 3: 1-TAP MENU GRID (NO CUSTOMIZATION CLUTTER — ONLY PROTEIN CHOICE WHERE RELEVANT) */}
+      {/* SECTION 3: FOCUSED 7-SKU LAUNCH MENU (EXACT MACRO MATH, PER-PERSON ANCHOR, HALAL & ALLERGENS) */}
       <section id="menu" className="bg-[#2B3529] py-16 sm:py-24">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
             <div>
               <p className="text-xs font-bold uppercase tracking-widest text-[#E2B660]">
-                {drop.service_date_label} Afternoon Menu
+                {activeServiceLabel} Menu • Focused Small-Batch Lineup
               </p>
               <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-[#F6F1E9] sm:text-4xl">
-                Pick Your Saturday Boxes
+                3 Hot Mains. Mom’s Dessert. Real Macros.
               </h2>
               <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#F6F1E9]/80 sm:text-base">
-                Simple, chef-crafted menu. Every main box generously feeds 2 people. Tap{" "}
-                <strong>Add to Box</strong> to reserve your share before the batch locks.
+                Every main box feeds two generously (from{" "}
+                <strong className="text-white">$15.50 / person</strong>) and every calorie count is
+                verified against exact macro math (<span className="tabular-nums">4P + 4C + 9F</span>).
               </p>
             </div>
 
@@ -538,10 +574,10 @@ export function LandingClient({
             <div className="no-scrollbar flex gap-2 overflow-x-auto pb-1">
               {(
                 [
-                  { id: "ALL", label: "All (8)" },
-                  { id: "MAIN_BOX", label: "2-Person Mains (5)" },
-                  { id: "ADD_ON", label: "Bread & Extra Protein" },
-                  { id: "DESSERT", label: "Dessert" },
+                  { id: "ALL", label: `Full Menu (${menu.length})` },
+                  { id: "MAIN_BOX", label: "3 Hot Mains" },
+                  { id: "DESSERT", label: "Mom’s Dessert" },
+                  { id: "ADD_ON", label: "Flatbread, Protein & Dip" },
                 ] as const
               ).map((tab) => (
                 <button
@@ -570,61 +606,74 @@ export function LandingClient({
             {filteredMenu.map((item) => {
               const remaining = Math.max(0, item.initial_cap - item.sold_qty);
               const soldOut = remaining === 0;
-              const pctLeft = item.initial_cap > 0 ? remaining / item.initial_cap : 0;
-              const scarcityLabel = soldOut
-                ? "Sold Out"
-                : remaining <= 3 || pctLeft <= 0.25
-                ? "Almost Gone"
-                : pctLeft <= 0.55
-                ? "Running Low"
-                : "Available";
+              const perPersonPrice = item.base_price / Math.max(1, item.servings_per_box);
               const selectedProtein = item.protein_choices
                 ? proteinChoiceBySku[item.sku] || item.protein_choices[0]
                 : undefined;
               const wasJustAdded = justAddedSku === item.sku;
-              const heatingOpen = openHeatingSku === item.sku;
+              const detailsOpen = openDetailsSku === item.sku;
+
+              // Honest stock badge: ONLY shown while ordering is LIVE!
+              const liveStockBadge = !isLive
+                ? null
+                : soldOut
+                ? { text: "Sold Out", cls: "bg-[#1F1D1B]/90 text-[#F6F1E9]/75" }
+                : remaining <= 5
+                ? { text: `Only ${remaining} left`, cls: "bg-[#C85A32] text-white" }
+                : remaining < 10
+                ? { text: "Less than 10 left", cls: "bg-[#C9963B] text-[#1F1D1B]" }
+                : null;
 
               return (
                 <article
                   key={item.id}
                   className="group flex flex-col overflow-hidden rounded-3xl border border-[#1F1D1B]/15 bg-[#F6F1E9] text-[#1F1D1B] shadow-xl transition duration-200 hover:shadow-2xl"
                 >
-                  {/* Photo */}
+                  {/* Authentic Window-Lit Photo */}
                   <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#1F1D1B]">
                     <Image
                       src={item.image_url}
                       alt={item.name}
                       fill
                       className={`object-cover transition duration-500 group-hover:scale-[1.03] ${
-                        soldOut ? "grayscale opacity-60" : ""
+                        isLive && soldOut ? "grayscale opacity-60" : ""
                       }`}
                       sizes="(max-width: 768px) 100vw, 560px"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#1F1D1B]/60 via-transparent to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#1F1D1B]/65 via-transparent to-transparent" />
 
-                    {/* Macro Badge */}
-                    <div className="absolute left-3.5 top-3.5">
+                    {/* Top-Left Badges: Protein + Halal Available */}
+                    <div className="absolute left-3.5 top-3.5 flex flex-wrap items-center gap-1.5">
                       <span className="inline-flex items-center rounded-full bg-[#E2B660] px-3 py-1 text-xs font-extrabold text-[#1F1D1B] shadow-md tabular-nums">
                         {item.protein_grams}g Protein • Feeds {item.servings_per_box}
                       </span>
+                      {item.halal_available && (
+                        <span className="inline-flex items-center rounded-full bg-emerald-700 px-2.5 py-1 text-[11px] font-bold text-white shadow-md">
+                          Halal Available
+                        </span>
+                      )}
                     </div>
 
-                    {/* Qualitative Scarcity Badge (No exact SKU counts revealed!) */}
-                    <div className="absolute right-3.5 top-3.5">
-                      <span
-                        className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold shadow-sm ${
-                          soldOut
-                            ? "bg-[#1F1D1B]/90 text-[#F6F1E9]/75"
-                            : scarcityLabel === "Almost Gone"
-                            ? "bg-[#C85A32] text-white"
-                            : scarcityLabel === "Running Low"
-                            ? "bg-[#C9963B] text-[#1F1D1B]"
-                            : "bg-[#1F1D1B]/80 text-[#F6F1E9]"
-                        }`}
-                      >
-                        {scarcityLabel}
-                      </span>
-                    </div>
+                    {/* Top-Right Honest Stock Badge (Hidden when ordering is closed!) */}
+                    {liveStockBadge && (
+                      <div className="absolute right-3.5 top-3.5">
+                        <span
+                          className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-bold tabular-nums shadow-sm ${liveStockBadge.cls}`}
+                        >
+                          {liveStockBadge.text}
+                        </span>
+                      </div>
+                    )}
+
+                    {/* Bottom-Left Serving Style Badge */}
+                    {item.serving_style && (
+                      <div className="absolute bottom-3 left-3.5">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#1F1D1B]/85 px-3 py-1 text-[11px] font-bold text-[#F6F1E9] backdrop-blur-sm">
+                          <Flame className="h-3 w-3 text-[#E2B660]" />
+                          {item.serving_style}
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   {/* Card Body */}
@@ -639,17 +688,24 @@ export function LandingClient({
                             {item.name}
                           </h3>
                         </div>
-                        <span className="shrink-0 text-2xl font-extrabold tabular-nums text-[#1F1D1B]">
-                          ${item.base_price}
-                        </span>
+                        {/* Price + Per-Person Anchor */}
+                        <div className="shrink-0 text-right tabular-nums">
+                          <span className="block text-2xl font-extrabold leading-none text-[#1F1D1B]">
+                            ${item.base_price}
+                          </span>
+                          <span className="mt-1 inline-block rounded-md bg-[#2B3529]/10 px-1.5 py-0.5 text-[11px] font-bold text-[#2B3529]">
+                            ${perPersonPrice.toFixed(2)} /{" "}
+                            {item.sku === "NSM-07" ? "cup" : "person"}
+                          </span>
+                        </div>
                       </div>
 
                       <p className="mt-2.5 text-sm leading-relaxed text-[#3D3935]">
                         {item.description}
                       </p>
 
-                      {/* Clean Macro Row */}
-                      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-[#FCF9F4] px-3.5 py-2 text-xs font-medium text-[#3D3935] tabular-nums">
+                      {/* Verified Macro Row (4P + 4C + 9F) */}
+                      <div className="mt-4 flex flex-wrap items-center gap-x-3.5 gap-y-1 rounded-xl bg-[#FCF9F4] px-3.5 py-2 text-xs font-medium text-[#3D3935] tabular-nums">
                         <span>
                           <strong className="text-[#C85A32]">{item.protein_grams}g</strong> Protein
                         </span>
@@ -663,13 +719,13 @@ export function LandingClient({
                         </span>
                         <span>•</span>
                         <span>
-                          <strong>{item.calories}</strong> kcal
+                          <strong>{item.calories.toLocaleString()}</strong> kcal
                         </span>
                       </div>
                     </div>
 
                     <div className="mt-5 space-y-3">
-                      {/* Inline Protein Selector (ONLY Beef / Chicken / Beef & Chicken where applicable) */}
+                      {/* Inline Protein Selector */}
                       {item.protein_choices && item.protein_choices.length > 0 && (
                         <div>
                           <p className="mb-1.5 text-xs font-bold text-[#3D3935]">
@@ -682,7 +738,7 @@ export function LandingClient({
                                 <button
                                   key={opt}
                                   type="button"
-                                  disabled={soldOut}
+                                  disabled={isLive && soldOut}
                                   onClick={() =>
                                     setProteinChoiceBySku((prev) => ({
                                       ...prev,
@@ -706,15 +762,15 @@ export function LandingClient({
                       {/* Direct 1-Tap Add Button */}
                       <button
                         type="button"
-                        disabled={soldOut || !isLive}
+                        disabled={(isLive && soldOut) || !isLive}
                         onClick={() => handleQuickAdd(item)}
-                        className={`flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3.5 text-sm font-bold transition disabled:cursor-not-allowed disabled:bg-[#6A645E]/35 disabled:text-[#6A645E] ${
+                        className={`flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3.5 text-sm font-bold transition disabled:cursor-not-allowed disabled:bg-[#6A645E]/30 disabled:text-[#3D3935] ${
                           wasJustAdded
                             ? "bg-[#2B3529] text-[#E2B660]"
                             : "bg-[#C85A32] text-[#F6F1E9] hover:bg-[#A94724]"
                         }`}
                       >
-                        {soldOut ? (
+                        {isLive && soldOut ? (
                           <span>Sold Out for This Batch</span>
                         ) : !isLive ? (
                           <span>
@@ -738,30 +794,41 @@ export function LandingClient({
                         )}
                       </button>
 
-                      {/* Lightweight Heating Guide Toggle */}
+                      {/* Collapsible Allergens & Heating Guide */}
                       <button
                         type="button"
                         onClick={() =>
-                          setOpenHeatingSku(heatingOpen ? null : item.sku)
+                          setOpenDetailsSku(detailsOpen ? null : item.sku)
                         }
-                        className="flex w-full items-center justify-center gap-1 text-xs font-semibold text-[#6A645E] transition hover:text-[#1F1D1B]"
+                        className="flex w-full items-center justify-center gap-1.5 text-xs font-semibold text-[#6A645E] transition hover:text-[#1F1D1B]"
                       >
+                        <Info className="h-3.5 w-3.5" />
                         <span>
-                          {heatingOpen ? "Hide heating guide" : "Quick heating guide & vessel"}
+                          {detailsOpen
+                            ? "Hide allergens & heating guide"
+                            : "Allergens, packaging & heating guide"}
                         </span>
                         <ChevronDown
                           className={`h-3.5 w-3.5 transition ${
-                            heatingOpen ? "rotate-180" : ""
+                            detailsOpen ? "rotate-180" : ""
                           }`}
                         />
                       </button>
-                      {heatingOpen && (
-                        <div className="rounded-xl bg-[#FCF9F4] p-3 text-xs leading-relaxed text-[#3D3935]">
+                      {detailsOpen && (
+                        <div className="space-y-1.5 rounded-xl bg-[#FCF9F4] p-3.5 text-xs leading-relaxed text-[#3D3935]">
+                          {item.allergens && (
+                            <p>
+                              <strong className="text-[#1F1D1B]">Allergens:</strong>{" "}
+                              {item.allergens}
+                            </p>
+                          )}
                           <p>
-                            <strong>Packaging:</strong> {item.vessel_label}
+                            <strong className="text-[#1F1D1B]">Packaging:</strong>{" "}
+                            {item.vessel_label}
                           </p>
-                          <p className="mt-1">
-                            <strong>Reheating:</strong> {item.reheating_instructions}
+                          <p>
+                            <strong className="text-[#1F1D1B]">Heating / Prep:</strong>{" "}
+                            {item.reheating_instructions}
                           </p>
                         </div>
                       )}
@@ -774,7 +841,54 @@ export function LandingClient({
         </div>
       </section>
 
-      {/* SECTION 4: CRYSTAL-CLEAR SATURDAY AFTERNOON HANDOFF & VIP PICKUP DEFINITION */}
+      {/* SECTION 4: "THE KITCHEN" — REAL CALGARY FAMILY STORY (MOM & DAD PORTRAIT) */}
+      <section
+        id="the-kitchen"
+        className="border-t border-[#F6F1E9]/10 bg-[#232B21] py-16 sm:py-24"
+      >
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="grid items-center gap-8 rounded-3xl border border-[#F6F1E9]/10 bg-[#2B3529] p-6 sm:p-10 lg:grid-cols-12">
+            <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[#1F1D1B] shadow-2xl lg:col-span-6">
+              <Image
+                src="/images/the-kitchen-family.jpg"
+                alt="Mom and Dad in the Nasim's Calgary kitchen holding warm blistered flatbread"
+                fill
+                className="object-cover object-center"
+                sizes="(max-width: 1024px) 100vw, 540px"
+              />
+            </div>
+
+            <div className="space-y-4 lg:col-span-6">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E2B660]/15 px-3 py-1 text-xs font-bold uppercase tracking-wider text-[#E2B660]">
+                The Kitchen • Real Calgary Family
+              </span>
+              <h2 className="text-3xl font-extrabold tracking-tight text-[#F6F1E9] sm:text-4xl">
+                Three Family Members. One Permitted Kitchen. Zero Shortcuts.
+              </h2>
+              <p className="text-sm leading-relaxed text-[#F6F1E9]/85 sm:text-base">
+                No venture-backed ghost kitchen and no mystery factory trays — just Mom, Dad, and
+                me cooking together out of a permitted Calgary commercial kitchen every Saturday
+                morning. Mom crafts the warm blistered flatbreads and lighter espresso tiramisu
+                while Dad and I run the live-fire grill and baked rigatoni pans. Every box goes out
+                hot, honest, and portioned like we’re feeding our own table.
+              </p>
+              <div className="flex flex-wrap gap-3 pt-2 text-xs font-semibold text-[#E2B660]">
+                <span className="rounded-xl bg-[#1F1D1B]/60 px-3 py-2">
+                  Alberta Certified Food Handler
+                </span>
+                <span className="rounded-xl bg-[#1F1D1B]/60 px-3 py-2">
+                  AHS Permitted (AR 31/2006)
+                </span>
+                <span className="rounded-xl bg-[#1F1D1B]/60 px-3 py-2">
+                  Halal Beef & Chicken Available
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* SECTION 5: COMPLIANT SATURDAY HANDOFF (DUAL PICKUP WAVES + CALGARY ZONE DELIVERY) */}
       <section
         id="pickup-delivery"
         className="bg-[#F6F1E9] py-16 text-[#1F1D1B] sm:py-24"
@@ -782,39 +896,55 @@ export function LandingClient({
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="max-w-2xl">
             <p className="text-xs font-bold uppercase tracking-widest text-[#C85A32]">
-              Saturday Afternoon Handoff (Starting 12:30 PM)
+              Saturday Pickup Waves & Delivery
             </p>
             <h2 className="mt-2 text-3xl font-extrabold tracking-tight sm:text-4xl">
-              Three Easy Ways to Get Your Batch Hot
+              Two Clean Ways to Get Your Batch Hot
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-[#3D3935] sm:text-base">
-              Pick the option that fits your Saturday plans — afternoon pickup starts at{" "}
-              <strong>12:30 PM</strong> so you can enjoy lunch, post-workout fuel, or an effortless
-              Saturday dinner.
+              Pick the Saturday wave that matches your schedule —{" "}
+              <strong>Lunch / Post-Workout (12:30–2:30 PM)</strong> or{" "}
+              <strong>Dinner / Sunday Meal Prep (4:30–6:30 PM)</strong> — or let us deliver
+              straight to your door across Calgary.
             </p>
           </div>
 
-          <div className="mt-10 grid gap-6 md:grid-cols-3">
-            {/* Option 1: Saturday Kitchen Pickup */}
-            <div className="rounded-3xl border border-[#1F1D1B]/10 bg-[#FCF9F4] p-6">
+          <div className="mt-10 grid gap-6 md:grid-cols-2">
+            {/* Option 1: Permitted Commercial Kitchen Pickup */}
+            <div className="rounded-3xl border border-[#1F1D1B]/12 bg-[#FCF9F4] p-6 sm:p-7">
               <div className="flex items-center justify-between">
                 <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#2B3529] text-[#E2B660]">
                   <Clock className="h-5 w-5" />
                 </div>
                 <span className="rounded-full bg-[#2B3529]/10 px-3 py-1 text-xs font-bold text-[#2B3529]">
-                  FREE
+                  FREE PICKUP
                 </span>
               </div>
-              <h3 className="mt-5 text-xl font-bold">Saturday Kitchen Pickup</h3>
+              <h3 className="mt-5 text-xl font-bold">
+                Permitted Calgary Commercial Kitchen Pickup
+              </h3>
               <p className="mt-2 text-sm leading-relaxed text-[#3D3935]">
-                Choose a 45-minute afternoon window between <strong>12:30 PM and 4:15 PM</strong>{" "}
-                at our permitted Calgary kitchen (16 Ave & Centre St N). Text{" "}
-                <strong>HERE</strong> on arrival and we walk your hot bag right out.
+                Convenient central-north pickup near <strong>16 Ave & Centre St N</strong>. Choose
+                between two dedicated Saturday waves so your food never sits:
               </p>
+              <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                <div className="rounded-xl bg-[#F6F1E9] p-3 text-xs">
+                  <p className="font-bold text-[#2B3529]">Wave 1 • Lunch / Post-Workout</p>
+                  <p className="mt-0.5 font-semibold text-[#3D3935] tabular-nums">
+                    12:30 PM – 2:30 PM
+                  </p>
+                </div>
+                <div className="rounded-xl bg-[#F6F1E9] p-3 text-xs">
+                  <p className="font-bold text-[#2B3529]">Wave 2 • Dinner / Meal Prep</p>
+                  <p className="mt-0.5 font-semibold text-[#3D3935] tabular-nums">
+                    4:30 PM – 6:30 PM
+                  </p>
+                </div>
+              </div>
             </div>
 
             {/* Option 2: Calgary Zone Delivery */}
-            <div className="rounded-3xl border border-[#1F1D1B]/10 bg-[#FCF9F4] p-6">
+            <div className="rounded-3xl border border-[#1F1D1B]/12 bg-[#FCF9F4] p-6 sm:p-7">
               <div className="flex items-center justify-between">
                 <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#2B3529] text-[#E2B660]">
                   <Truck className="h-5 w-5" />
@@ -823,71 +953,92 @@ export function LandingClient({
                   $7 Flat • Free $75+
                 </span>
               </div>
-              <h3 className="mt-5 text-xl font-bold">Calgary Zone Delivery</h3>
+              <h3 className="mt-5 text-xl font-bold">Calgary Zone-Batched Delivery</h3>
               <p className="mt-2 text-sm leading-relaxed text-[#3D3935]">
-                Direct Saturday afternoon drop-off across Calgary <strong>T2 & T3</strong> postal
-                codes. Capped at 15 stops so every thermal bag arrives hot — with a live SMS ETA
-                20 minutes before we arrive.
+                Direct Saturday drop-off across Calgary <strong>T2 & T3</strong> postal codes.
+                Strictly capped at <strong>15 route stops per drop</strong> so every insulated bag
+                arrives hot — with a live text ETA 20 minutes before arrival.
               </p>
-            </div>
-
-            {/* Option 3: NW Calgary VIP Express Pickup (Clearly Defined!) */}
-            <div className="rounded-3xl border-2 border-[#C9963B] bg-[#C9963B]/10 p-6">
-              <div className="flex items-center justify-between">
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#1F1D1B] text-[#E2B660]">
-                  <MapPin className="h-5 w-5" />
-                </div>
-                <span className="rounded-full bg-[#1F1D1B] px-3 py-1 text-xs font-bold text-[#E2B660]">
-                  VIP FREE • 5 CARS MAX
-                </span>
-              </div>
-              <h3 className="mt-5 text-xl font-bold">NW Calgary VIP Express</h3>
-              <p className="mt-2 text-sm leading-relaxed text-[#3D3935]">
-                <strong>What is VIP Pickup?</strong> A zero-line NW Calgary driveway handoff
-                (1:00 PM – 3:00 PM Saturday) for NW regulars. Pull up, grab your insulated bag in
-                20 seconds, and go. Strictly limited to <strong>5 cars per drop</strong> (exact NW
-                address texted 2 hours prior).
+              <p className="mt-4 rounded-xl bg-[#F6F1E9] p-3 text-xs font-medium text-[#3D3935]">
+                Order $75+ (e.g., two main boxes + Mom’s tiramisu) and Saturday delivery is{" "}
+                <strong>automatically FREE</strong>.
               </p>
             </div>
           </div>
 
-          {/* 3 Quality Pillars */}
+          {/* 3 Plain-English Quality Pillars (No Jargon, No Seed-Oil Trap!) */}
           <div className="mt-12 grid gap-4 border-t border-[#1F1D1B]/10 pt-10 sm:grid-cols-3">
             <div className="flex items-start gap-3">
               <UtensilsCrossed className="mt-0.5 h-5 w-5 shrink-0 text-[#C85A32]" />
               <div>
-                <h4 className="text-sm font-bold">55/45 Protein-First Craft</h4>
+                <h4 className="text-sm font-bold">Protein first. Real cuts. Zero fillers.</h4>
                 <p className="mt-1 text-xs leading-relaxed text-[#3D3935]">
-                  AAA Alberta sirloin, 90/10 lean koobideh, and whipped ricotta/Skyr bases — zero
-                  seed oils or cheap fillers.
+                  Generous cooked weights of AAA Alberta beef, saffron chicken, and whipped ricotta
+                  — verified to exact macro math.
                 </p>
               </div>
             </div>
             <div className="flex items-start gap-3">
               <PackageCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#C85A32]" />
               <div>
-                <h4 className="text-sm font-bold">Engineered for Crisp Transit</h4>
+                <h4 className="text-sm font-bold">Built to Travel Crisp & Hot</h4>
                 <p className="mt-1 text-xs leading-relaxed text-[#3D3935]">
-                  Steam-vented boxes, crisp-keeping bowls, and oven-safe foil trays so every dish
-                  tastes fresh off the fire.
+                  Crispy tahdig travels in a dry sleeve, baked rigatoni stays bubbling in foil
+                  pans, and square pan pies par-bake for an 8-minute crunch at home.
                 </p>
               </div>
             </div>
             <div className="flex items-start gap-3">
               <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#C85A32]" />
               <div>
-                <h4 className="text-sm font-bold">AHS Permitted Food Service</h4>
+                <h4 className="text-sm font-bold">AHS Permitted Commercial Kitchen</h4>
                 <p className="mt-1 text-xs leading-relaxed text-[#3D3935]">
-                  Prepared by an Alberta Certified Food Handler in a permitted Calgary commercial
-                  kitchen; sealed hot ≥ 60°C (AHS AR 31/2006).
+                  Prepared by an Alberta Certified Food Handler under AHS Food Regulation AR
+                  31/2006; hot dishes held and sealed ≥ 60°C.
                 </p>
               </div>
+            </div>
+          </div>
+
+          {/* CATERING & TEAM ORDERS CALLOUT */}
+          <div
+            id="catering"
+            className="mt-12 flex flex-col justify-between gap-6 rounded-3xl border border-[#2B3529]/15 bg-[#2B3529] p-6 text-[#F6F1E9] sm:flex-row sm:items-center sm:p-8"
+          >
+            <div className="max-w-xl">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#E2B660]">
+                Calgary Catering & Group Trays
+              </p>
+              <h3 className="mt-1 text-2xl font-extrabold">
+                Feeding 15+? Book Nasim’s Catering.
+              </h3>
+              <p className="mt-1.5 text-sm text-[#F6F1E9]/80">
+                Corporate lunches, hockey & gym teams, and Calgary family gatherings — full trays
+                of Charred Beef & Saffron Chicken, Baked Rigatoni, Flatbread, and Tiramisu (Halal
+                available).
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2.5">
+              <a
+                href="tel:+15874010456"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#E2B660] px-5 py-3 text-sm font-bold text-[#1F1D1B] transition hover:bg-[#C9963B]"
+              >
+                <Phone className="h-4 w-4" />
+                Call 587-401-0456
+              </a>
+              <a
+                href="mailto:hello@nasims.ca?subject=Nasim's%20Calgary%20Catering%20Inquiry%20(15%2B%20Guests)"
+                className="inline-flex items-center gap-2 rounded-xl border border-[#F6F1E9]/25 bg-[#1F1D1B]/60 px-5 py-3 text-sm font-bold text-[#F6F1E9] transition hover:border-[#E2B660]"
+              >
+                <Mail className="h-4 w-4 text-[#E2B660]" />
+                hello@nasims.ca
+              </a>
             </div>
           </div>
         </div>
       </section>
 
-      {/* SECTION 5: IMPROVED VIP EARLY-ACCESS WAITLIST MECHANISM */}
+      {/* SECTION 6: HONEST VIP EARLY-ACCESS WAITLIST (TUESDAY 6 PM PREVIEW + WED 11 AM EARLY ACCESS) */}
       <section id="vip-list" className="bg-[#2B3529] py-16 sm:py-24">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="rounded-3xl border border-[#E2B660]/35 bg-[#1F1D1B] p-6 sm:p-10">
@@ -895,29 +1046,32 @@ export function LandingClient({
               <div className="space-y-3 lg:col-span-6">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[#C9963B]/20 px-3 py-1 text-xs font-bold text-[#E2B660]">
                   <Sparkles className="h-3.5 w-3.5" />
-                  1-Hour Early VIP Access • {137 + waitlistCount} Calgarians On List
+                  {waitlistCount >= 15
+                    ? `1-Hour Early VIP Access • ${waitlistCount} Calgarians On List`
+                    : "VIP Early Access — Order 1 Hour Before Public Release"}
                 </span>
                 <h2 className="text-3xl font-extrabold tracking-tight text-[#F6F1E9] sm:text-4xl">
-                  Beat the Sellout Every Wednesday
+                  Get the Menu Tuesday & Order First Wednesday
                 </h2>
                 <p className="text-sm leading-relaxed text-[#F6F1E9]/80 sm:text-base">
-                  Because we cap every batch at 60 boxes, popular dishes sell out fast. VIP
-                  members receive our private ordering link{" "}
-                  <strong className="text-white">Wednesday at 11:00 AM MST</strong> — a full hour
-                  before the 48-hour public pre-order opens at noon.
+                  Because we cap every weekly batch at 60 boxes, popular dishes fill up fast. VIP
+                  members get our weekly menu preview{" "}
+                  <strong className="text-white">Tuesday at 6:00 PM MST</strong> and the private
+                  ordering link <strong className="text-white">Wednesday at 11:00 AM MST</strong> —
+                  a full hour before public ordering opens at noon.
                 </p>
                 <ul className="space-y-1.5 pt-1 text-xs text-[#F6F1E9]/75">
                   <li className="flex items-center gap-2">
                     <Check className="h-4 w-4 text-[#E2B660]" />
-                    First dibs on the 5 NW Calgary VIP Express Pickup spots
+                    Weekly menu preview every Tuesday at 6:00 PM MST
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="h-4 w-4 text-[#E2B660]" />
-                    Weekly menu preview every Wednesday evening
+                    First pick of Saturday Lunch (12:30–2:30 PM) & Dinner (4:30–6:30 PM) slots
                   </li>
                   <li className="flex items-center gap-2">
                     <Check className="h-4 w-4 text-[#E2B660]" />
-                    1 text per week • Reply STOP anytime
+                    Zero spam • Unsubscribe anytime
                   </li>
                 </ul>
               </div>
@@ -937,7 +1091,7 @@ export function LandingClient({
                       <button
                         type="button"
                         onClick={() =>
-                          downloadDropCalendarReminder(drop.drop_opens_at, drop.title)
+                          downloadDropCalendarReminder(windowInfo.opensAtIso, drop.title)
                         }
                         className="inline-flex items-center gap-1.5 rounded-xl bg-[#E2B660] px-4 py-2 text-xs font-bold text-[#1F1D1B] hover:bg-[#C9963B]"
                       >
@@ -1047,7 +1201,7 @@ export function LandingClient({
         </div>
       </section>
 
-      {/* CLEAN PUBLIC FOOTER (ZERO /admin LINK EXPOSED!) */}
+      {/* CLEAN PUBLIC FOOTER */}
       <footer className="border-t border-[#F6F1E9]/10 bg-[#1F1D1B] py-10 text-[#F6F1E9]/75">
         <div className="mx-auto flex max-w-6xl flex-col justify-between gap-6 px-4 sm:flex-row sm:items-center sm:px-6">
           <div className="space-y-2.5">
@@ -1059,11 +1213,18 @@ export function LandingClient({
               className="h-7 w-auto object-contain"
             />
             <p className="max-w-md text-xs leading-relaxed text-[#F6F1E9]/65">
-              Calgary, Alberta • Weekly High-Protein Saturday Food Drop. Permitted Food Service
-              compliant with AHS Food Regulation AR 31/2006 & City of Calgary Bylaw 1P2007.
+              Calgary, Alberta • Family-Run High-Protein Saturday Food Drop. AHS Permitted
+              Commercial Food Service (AR 31/2006). Halal beef & chicken available.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-4 text-xs font-medium">
+            <a
+              href="tel:+15874010456"
+              className="font-bold text-[#E2B660] transition hover:text-white"
+            >
+              Catering (15+): 587-401-0456
+            </a>
+            <span className="text-[#F6F1E9]/25">•</span>
             <a
               href="mailto:hello@nasims.ca"
               className="text-[#F6F1E9]/85 transition hover:text-[#E2B660]"
@@ -1076,7 +1237,7 @@ export function LandingClient({
         </div>
       </footer>
 
-      {/* STICKY FLOATING CHECKOUT BAR (APPEARS AS SOON AS USER ADDS ANY ITEM!) */}
+      {/* STICKY FLOATING CHECKOUT BAR */}
       {cartItemCount > 0 && !drawerOpen && (
         <div className="fixed bottom-4 left-1/2 z-40 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2">
           <button
@@ -1089,9 +1250,7 @@ export function LandingClient({
                 {cartItemCount}
               </span>
               <div className="text-left">
-                <p className="text-sm font-bold">
-                  View Your Saturday Box
-                </p>
+                <p className="text-sm font-bold">View Your Saturday Box</p>
                 <p className="text-xs text-[#E2B660] tabular-nums">
                   {cartTotalProtein}g Total Protein • ${cartSubtotal.toFixed(2)} CAD
                 </p>
@@ -1104,11 +1263,12 @@ export function LandingClient({
         </div>
       )}
 
-      {/* SLIDE-OVER CART & CHECKOUT DRAWER */}
+      {/* SLIDE-OVER CHECKOUT DRAWER */}
       <CheckoutDrawer
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         drop={drop}
+        serviceDateLabel={activeServiceLabel}
         slots={slots}
         cart={cart}
         onUpdateQty={updateCartQty}

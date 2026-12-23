@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   Clock,
   Lock,
-  MapPin,
   Minus,
   Plus,
   Printer,
@@ -42,6 +41,7 @@ interface CheckoutDrawerProps {
   open: boolean;
   onClose: () => void;
   drop: DropConfig;
+  serviceDateLabel: string;
   slots: PickupSlot[];
   cart: CartEntry[];
   onUpdateQty: (key: string, delta: number) => void;
@@ -53,6 +53,7 @@ export function CheckoutDrawer({
   open,
   onClose,
   drop,
+  serviceDateLabel,
   slots,
   cart,
   onUpdateQty,
@@ -60,18 +61,24 @@ export function CheckoutDrawer({
   onOrderComplete,
 }: CheckoutDrawerProps) {
   const kitchenSlots = useMemo(
-    () => slots.filter((s) => s.tier === "KITCHEN_PICKUP"),
+    () => slots.filter((s) => s.tier === "KITCHEN_PICKUP" && !s.is_hidden),
     [slots]
   );
-  const vipSlot = useMemo(
+
+  const lunchSlots = useMemo(
     () =>
-      slots.find(
-        (s) =>
-          s.tier === "VIP_NW_EXPRESS" &&
-          !s.is_hidden &&
-          s.booked_count < s.max_capacity
+      kitchenSlots.filter(
+        (s) => s.wave === "LUNCH" || parseInt(s.window_start.split(":")[0], 10) < 15
       ),
-    [slots]
+    [kitchenSlots]
+  );
+
+  const dinnerSlots = useMemo(
+    () =>
+      kitchenSlots.filter(
+        (s) => s.wave === "DINNER" || parseInt(s.window_start.split(":")[0], 10) >= 15
+      ),
+    [kitchenSlots]
   );
 
   const [fulfillment, setFulfillment] = useState<FulfillmentType>("KITCHEN_PICKUP");
@@ -124,7 +131,7 @@ export function CheckoutDrawer({
     setError(null);
 
     if (fulfillment === "KITCHEN_PICKUP" && !selectedSlotId) {
-      setError("Please choose a Saturday afternoon pickup window.");
+      setError("Please choose a Saturday pickup window.");
       return;
     }
     if (fulfillment === "ZONE_DELIVERY") {
@@ -133,7 +140,7 @@ export function CheckoutDrawer({
         return;
       }
       if (!deliveryAddress.trim()) {
-        setError("Please enter your Calgary street address for Saturday afternoon delivery.");
+        setError("Please enter your Calgary street address for Saturday delivery.");
         return;
       }
     }
@@ -149,11 +156,7 @@ export function CheckoutDrawer({
           customer_email: customerEmail,
           fulfillment_type: fulfillment,
           pickup_slot_id:
-            fulfillment === "VIP_NW_PICKUP"
-              ? vipSlot?.id
-              : fulfillment === "KITCHEN_PICKUP"
-              ? selectedSlotId
-              : undefined,
+            fulfillment === "KITCHEN_PICKUP" ? selectedSlotId : undefined,
           delivery_address:
             fulfillment === "ZONE_DELIVERY" ? deliveryAddress : undefined,
           postal_code: fulfillment === "ZONE_DELIVERY" ? postalCode : undefined,
@@ -185,6 +188,29 @@ export function CheckoutDrawer({
     }
   }
 
+  const renderSlotBtn = (slot: PickupSlot) => {
+    const left = Math.max(0, slot.max_capacity - slot.booked_count);
+    const active = selectedSlotId === slot.id;
+    return (
+      <button
+        key={slot.id}
+        type="button"
+        disabled={left === 0}
+        onClick={() => setSelectedSlotId(slot.id)}
+        className={`rounded-xl border px-3 py-2.5 text-left transition disabled:opacity-40 ${
+          active
+            ? "border-[#C85A32] bg-[#C85A32]/10 text-[#1F1D1B] ring-1 ring-[#C85A32]"
+            : "border-[#1F1D1B]/15 bg-[#FCF9F4] text-[#1F1D1B]"
+        }`}
+      >
+        <p className="text-xs font-bold tabular-nums">{slot.label}</p>
+        <p className="mt-0.5 text-[11px] text-[#6A645E] tabular-nums">
+          {left === 0 ? "FULL" : left <= 5 ? `Only ${left} spots left` : `${left} spots open`}
+        </p>
+      </button>
+    );
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex justify-end bg-[#1F1D1B]/75 backdrop-blur-sm"
@@ -197,9 +223,7 @@ export function CheckoutDrawer({
         <div className="flex items-center justify-between border-b border-[#1F1D1B]/10 bg-[#2B3529] px-5 py-4 text-[#F6F1E9]">
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-[#E2B660]">
-              {receipt
-                ? "Order Confirmed • Receipt Ready"
-                : `${drop.service_date_label} Afternoon`}
+              {receipt ? "Order Confirmed • Receipt Ready" : `${serviceDateLabel} Handoff`}
             </p>
             <h2 className="mt-0.5 text-xl font-bold">
               {receipt ? `Receipt ${receipt.order.order_number}` : "Your Saturday Box"}
@@ -230,37 +254,30 @@ export function CheckoutDrawer({
                   </span>
                 </div>
                 <h3 className="mt-2 text-2xl font-bold">
-                  See you {receipt.serviceDateLabel} afternoon, {receipt.order.customer_name}!
+                  See you {receipt.serviceDateLabel}, {receipt.order.customer_name}!
                 </h3>
                 <p className="mt-1.5 text-sm leading-relaxed text-[#F6F1E9]/85">
-                  We’ve queued your Saturday 11:30 AM SMS alert (&ldquo;Your batch is hitting the
-                  hearth&rdquo;) to <strong className="tabular-nums">{receipt.order.customer_phone}</strong>.
+                  Confirmation sent from <strong>orders@nasims.ca</strong>. Questions? Email{" "}
+                  <strong>hello@nasims.ca</strong> or call/text <strong>587-401-0456</strong>.
                 </p>
               </div>
 
               <div className="rounded-2xl border border-[#1F1D1B]/10 bg-[#FCF9F4] p-4 text-sm">
                 <p className="text-xs font-bold uppercase tracking-wider text-[#3D4A3A]">
-                  Saturday Afternoon Handoff
+                  Saturday Handoff Details
                 </p>
                 {receipt.order.fulfillment_type === "ZONE_DELIVERY" ? (
                   <p className="mt-1.5 text-[#1F1D1B]">
                     <strong>Calgary Zone Delivery ({receipt.order.delivery_zone}):</strong>{" "}
-                    {receipt.order.delivery_address} ({receipt.order.postal_code}). Live driver
-                    ETA SMS sent 20 minutes before afternoon arrival.
-                  </p>
-                ) : receipt.order.fulfillment_type === "VIP_NW_PICKUP" ? (
-                  <p className="mt-1.5 text-[#1F1D1B]">
-                    <strong>NW Calgary VIP Express Pickup:</strong> Window{" "}
-                    <strong>{receipt.order.pickup_slot_label}</strong>. Your exact NW pickup
-                    address is texted 2 hours prior. Pull up & text <strong>HERE</strong> for a
-                    20-second handoff.
+                    {receipt.order.delivery_address} ({receipt.order.postal_code}). Live ETA text
+                    sent 20 minutes before arrival.
                   </p>
                 ) : (
                   <p className="mt-1.5 text-[#1F1D1B]">
-                    <strong>Saturday Kitchen Pickup:</strong> Window{" "}
+                    <strong>Permitted Calgary Kitchen Pickup:</strong> Window{" "}
                     <strong>{receipt.order.pickup_slot_label}</strong> at{" "}
-                    {receipt.pickupLocationLabel}. Text <strong>HERE</strong> when you arrive for
-                    a fast hot handoff.
+                    {receipt.pickupLocationLabel}. Text <strong>HERE</strong> on arrival for a
+                    fast handoff.
                   </p>
                 )}
               </div>
@@ -283,7 +300,7 @@ export function CheckoutDrawer({
                         </p>
                         {oi.protein_choice && (
                           <p className="text-xs text-[#6A645E]">
-                            Protein: {oi.protein_choice}
+                            Choice: {oi.protein_choice}
                           </p>
                         )}
                       </div>
@@ -349,8 +366,8 @@ export function CheckoutDrawer({
                 Your Saturday box is empty
               </h3>
               <p className="mt-1.5 max-w-xs text-sm text-[#6A645E]">
-                Add any 2-person high-protein box to lock in your Saturday afternoon pickup or
-                Calgary delivery slot.
+                Add any 2-person high-protein box to lock in your Saturday pickup wave or Calgary
+                zone delivery slot.
               </p>
               <button
                 type="button"
@@ -449,14 +466,14 @@ export function CheckoutDrawer({
                 ))}
               </div>
 
-              {/* Step 1: Choose Saturday Afternoon Handoff */}
+              {/* Step 1: Strictly Compliant 2-Tier Handoff */}
               <div className="space-y-3">
                 <p className="text-xs font-bold uppercase tracking-wider text-[#2B3529]">
-                  1. Choose Saturday Afternoon Handoff
+                  1. Choose Saturday Handoff
                 </p>
 
                 <div className="grid gap-2">
-                  {/* Option A: Saturday Kitchen Pickup */}
+                  {/* Tier 1: Permitted Commercial Kitchen Pickup */}
                   <button
                     type="button"
                     onClick={() => setFulfillment("KITCHEN_PICKUP")}
@@ -469,7 +486,9 @@ export function CheckoutDrawer({
                     <div className="flex items-start gap-2.5">
                       <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#C9963B]" />
                       <div>
-                        <p className="text-sm font-bold">Saturday Kitchen Pickup</p>
+                        <p className="text-sm font-bold">
+                          Permitted Calgary Kitchen Pickup
+                        </p>
                         <p
                           className={`text-xs ${
                             fulfillment === "KITCHEN_PICKUP"
@@ -477,14 +496,15 @@ export function CheckoutDrawer({
                               : "text-[#6A645E]"
                           }`}
                         >
-                          Afternoon windows starting 12:30 PM • 16 Ave & Centre St N
+                          Lunch wave (12:30–2:30 PM) or Dinner wave (4:30–6:30 PM) • 16 Ave &
+                          Centre St N
                         </p>
                       </div>
                     </div>
                     <span className="text-xs font-bold text-[#E2B660]">FREE</span>
                   </button>
 
-                  {/* Option B: Calgary Zone Delivery */}
+                  {/* Tier 2: Calgary Zone Delivery */}
                   <button
                     type="button"
                     disabled={remainingDeliveryStops <= 0}
@@ -506,8 +526,8 @@ export function CheckoutDrawer({
                               : "text-[#6A645E]"
                           }`}
                         >
-                          Saturday afternoon • {remainingDeliveryStops} of{" "}
-                          {drop.max_delivery_stops} route stops left
+                          Thermal-bag drop-off • {remainingDeliveryStops} of{" "}
+                          {drop.max_delivery_stops} route stops open
                         </p>
                       </div>
                     </div>
@@ -517,66 +537,31 @@ export function CheckoutDrawer({
                         : `$${drop.flat_delivery_fee}`}
                     </span>
                   </button>
-
-                  {/* Option C: NW Calgary VIP Express Pickup (Clearly Defined!) */}
-                  {vipSlot && (
-                    <button
-                      type="button"
-                      onClick={() => setFulfillment("VIP_NW_PICKUP")}
-                      className={`flex items-start justify-between rounded-2xl border p-3.5 text-left transition ${
-                        fulfillment === "VIP_NW_PICKUP"
-                          ? "border-[#2B3529] bg-[#2B3529] text-[#F6F1E9]"
-                          : "border-[#C9963B]/50 bg-[#C9963B]/10 text-[#1F1D1B]"
-                      }`}
-                    >
-                      <div className="flex items-start gap-2.5">
-                        <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#C9963B]" />
-                        <div>
-                          <p className="text-sm font-bold">NW Calgary VIP Express Pickup</p>
-                          <p
-                            className={`text-xs leading-snug ${
-                              fulfillment === "VIP_NW_PICKUP"
-                                ? "text-[#F6F1E9]/80"
-                                : "text-[#3D3935]"
-                            }`}
-                          >
-                            Fast 20-sec NW driveway handoff (1:00–3:00 PM). Max 5 cars/drop •{" "}
-                            <strong>{vipSlot.max_capacity - vipSlot.booked_count} spots left</strong>
-                          </p>
-                        </div>
-                      </div>
-                      <span className="shrink-0 text-xs font-bold text-[#C9963B]">
-                        VIP FREE
-                      </span>
-                    </button>
-                  )}
                 </div>
 
-                {/* Saturday Afternoon Slot Selector */}
+                {/* Dual-Wave Saturday Pickup Slot Selector */}
                 {fulfillment === "KITCHEN_PICKUP" && (
-                  <div className="grid grid-cols-2 gap-2 pt-1">
-                    {kitchenSlots.map((slot) => {
-                      const left = Math.max(0, slot.max_capacity - slot.booked_count);
-                      const active = selectedSlotId === slot.id;
-                      return (
-                        <button
-                          key={slot.id}
-                          type="button"
-                          disabled={left === 0}
-                          onClick={() => setSelectedSlotId(slot.id)}
-                          className={`rounded-xl border px-3 py-2.5 text-left transition disabled:opacity-40 ${
-                            active
-                              ? "border-[#C85A32] bg-[#C85A32]/10 text-[#1F1D1B] ring-1 ring-[#C85A32]"
-                              : "border-[#1F1D1B]/15 bg-[#FCF9F4] text-[#1F1D1B]"
-                          }`}
-                        >
-                          <p className="text-xs font-bold tabular-nums">{slot.label}</p>
-                          <p className="mt-0.5 text-[11px] text-[#6A645E] tabular-nums">
-                            {left > 0 ? `${left} spots left` : "FULL"}
-                          </p>
-                        </button>
-                      );
-                    })}
+                  <div className="space-y-3 pt-1">
+                    {lunchSlots.length > 0 && (
+                      <div>
+                        <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#6A645E]">
+                          Wave 1 — Lunch / Post-Workout (12:30 – 2:30 PM)
+                        </p>
+                        <div className="grid grid-cols-2 gap-2">
+                          {lunchSlots.map(renderSlotBtn)}
+                        </div>
+                      </div>
+                    )}
+                    {dinnerSlots.length > 0 && (
+                      <div>
+                        <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#6A645E]">
+                          Wave 2 — Saturday Dinner / Sunday Meal Prep (4:30 – 6:30 PM)
+                        </p>
+                        <div className="grid grid-cols-2 gap-2">
+                          {dinnerSlots.map(renderSlotBtn)}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -657,7 +642,7 @@ export function CheckoutDrawer({
                 />
                 <input
                   type="text"
-                  placeholder="Optional allergy note or vehicle color for pickup"
+                  placeholder="Optional Halal request, allergy note, or pickup vehicle"
                   value={customerNotes}
                   onChange={(e) => setCustomerNotes(e.target.value)}
                   className="w-full rounded-xl border border-[#1F1D1B]/20 bg-white px-3.5 py-2.5 text-sm text-[#1F1D1B] outline-none focus:border-[#2B3529]"
@@ -670,8 +655,7 @@ export function CheckoutDrawer({
                     className="mt-0.5 h-4 w-4 accent-[#2B3529]"
                   />
                   <span>
-                    Send me Saturday 11:30 AM kitchen updates & pickup / delivery ETA alerts via
-                    SMS.
+                    Send me Saturday pickup & delivery ETA alerts via SMS.
                   </span>
                 </label>
               </div>
@@ -715,11 +699,11 @@ export function CheckoutDrawer({
                 </button>
                 <p className="flex items-center justify-center gap-1.5 text-center text-xs text-[#6A645E]">
                   <ShieldCheck className="h-3.5 w-3.5 text-[#2B3529]" />
-                  Secured by Square Canada • Instant receipt & slot lock
+                  Secured by Square Canada • Instant receipt from orders@nasims.ca
                 </p>
                 <p className="text-center text-[11px] leading-relaxed text-[#6A645E]">
                   Refundable &gt;24h before Saturday pickup (minus card fee); non-refundable within
-                  24h. Running &gt;15 min late? Just text us!
+                  24h. Running &gt;15 min late? Text or call 587-401-0456!
                 </p>
               </div>
             </form>

@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   addWaitlistSubscriber,
+  buildDefaultSlotsV2,
+  buildLaunchDropConfig,
   getStoreAsync,
+  LAUNCH_MENU_V2,
   markCurbsideArrivedByPhone,
   reserveAndCreateOrder,
   saveStoreAsync,
@@ -21,7 +24,6 @@ import {
   PaymentProviderId,
   PaymentStatus,
   PickupSlot,
-  ProteinOption,
 } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -143,74 +145,7 @@ function computeAdminSnapshot(store: DropStoreSnapshot) {
 }
 
 function buildDefaultSlotsForDrop(dropId: string): PickupSlot[] {
-  return [
-    {
-      id: `slot-${dropId}-1230`,
-      drop_id: dropId,
-      tier: "KITCHEN_PICKUP",
-      label: "12:30 PM – 1:15 PM",
-      window_start: "12:30",
-      window_end: "13:15",
-      max_capacity: 10,
-      booked_count: 0,
-      is_hidden: false,
-    },
-    {
-      id: `slot-${dropId}-1315`,
-      drop_id: dropId,
-      tier: "KITCHEN_PICKUP",
-      label: "1:15 PM – 2:00 PM",
-      window_start: "13:15",
-      window_end: "14:00",
-      max_capacity: 10,
-      booked_count: 0,
-      is_hidden: false,
-    },
-    {
-      id: `slot-${dropId}-1400`,
-      drop_id: dropId,
-      tier: "KITCHEN_PICKUP",
-      label: "2:00 PM – 2:45 PM",
-      window_start: "14:00",
-      window_end: "14:45",
-      max_capacity: 10,
-      booked_count: 0,
-      is_hidden: false,
-    },
-    {
-      id: `slot-${dropId}-1445`,
-      drop_id: dropId,
-      tier: "KITCHEN_PICKUP",
-      label: "2:45 PM – 3:30 PM",
-      window_start: "14:45",
-      window_end: "15:30",
-      max_capacity: 10,
-      booked_count: 0,
-      is_hidden: false,
-    },
-    {
-      id: `slot-${dropId}-1530`,
-      drop_id: dropId,
-      tier: "KITCHEN_PICKUP",
-      label: "3:30 PM – 4:15 PM",
-      window_start: "15:30",
-      window_end: "16:15",
-      max_capacity: 10,
-      booked_count: 0,
-      is_hidden: false,
-    },
-    {
-      id: `slot-${dropId}-vip`,
-      drop_id: dropId,
-      tier: "VIP_NW_EXPRESS",
-      label: "1:00 PM – 3:00 PM (NW Express)",
-      window_start: "13:00",
-      window_end: "15:00",
-      max_capacity: 5,
-      booked_count: 0,
-      is_hidden: false,
-    },
-  ];
+  return buildDefaultSlotsV2(dropId);
 }
 
 export async function GET() {
@@ -251,9 +186,9 @@ export async function POST(req: NextRequest) {
             d.pickup_location_label || store.drop.pickup_location_label
           ).trim(),
           weekly_box_cap: Math.max(1, Number(d.weekly_box_cap || 60)),
+          max_boxes_per_order: Math.max(1, Number(d.max_boxes_per_order || 4)),
           max_delivery_stops: Math.max(0, Number(d.max_delivery_stops ?? 15)),
           booked_delivery_stops: 0,
-          max_vip_home_cars: Math.min(5, Math.max(1, Number(d.max_vip_home_cars || 5))),
           free_delivery_threshold: Math.max(0, Number(d.free_delivery_threshold ?? 75)),
           flat_delivery_fee: Math.max(0, Number(d.flat_delivery_fee ?? 7)),
           gst_rate: 0.05,
@@ -428,10 +363,11 @@ export async function POST(req: NextRequest) {
         const newSlot: PickupSlot = {
           id: `slot-${Date.now().toString(36)}`,
           drop_id: dropId,
-          tier: s.tier === "VIP_NW_EXPRESS" ? "VIP_NW_EXPRESS" : "KITCHEN_PICKUP",
+          tier: "KITCHEN_PICKUP",
+          wave: s.wave === "DINNER" ? "DINNER" : "LUNCH",
           label: String(s.label).trim(),
           window_start: String(s.window_start || "12:30"),
-          window_end: String(s.window_end || "13:15"),
+          window_end: String(s.window_end || "13:30"),
           max_capacity: Math.max(1, Number(s.max_capacity)),
           booked_count: 0,
           is_hidden: false,
@@ -508,13 +444,16 @@ export async function POST(req: NextRequest) {
           reheating_instructions: String(
             m.reheating_instructions || "Warm gently in a 400°F oven for 4–5 minutes."
           ).trim(),
-          image_url: String(m.image_url || "/images/nsm-01-steak-frites.jpg").trim(),
+          image_url: String(m.image_url || "/images/nsm-01-kabab-bowl-real.jpg").trim(),
+          serving_style: String(m.serving_style || "Eat Hot Now").trim(),
+          halal_available: Boolean(m.halal_available),
+          allergens: String(m.allergens || "").trim() || undefined,
           is_active: m.is_active !== false,
           sort_order: store.menu.length + 1,
           initial_cap: Math.max(0, Number(m.initial_cap ?? 12)),
           sold_qty: 0,
           protein_choices: m.enable_protein_choices
-            ? (["Beef & Chicken", "Beef", "Chicken"] as ProteinOption[])
+            ? ["Beef & Chicken", "Charred Beef", "Saffron Chicken"]
             : undefined,
         };
         store.menu.push(newItem);
@@ -562,9 +501,14 @@ export async function POST(req: NextRequest) {
         if (typeof m.is_active === "boolean") target.is_active = m.is_active;
         if (typeof m.enable_protein_choices === "boolean") {
           target.protein_choices = m.enable_protein_choices
-            ? ["Beef & Chicken", "Beef", "Chicken"]
+            ? target.protein_choices?.length
+              ? target.protein_choices
+              : ["Beef & Chicken", "Charred Beef", "Saffron Chicken"]
             : undefined;
         }
+        if (typeof m.serving_style === "string") target.serving_style = m.serving_style.trim();
+        if (typeof m.halal_available === "boolean") target.halal_available = m.halal_available;
+        if (typeof m.allergens === "string") target.allergens = m.allergens.trim();
         await saveStoreAsync(store);
         break;
       }
@@ -708,6 +652,27 @@ export async function POST(req: NextRequest) {
       }
       case "DELETE_WAITLIST_ENTRY": {
         store.waitlist = store.waitlist.filter((w) => w.id !== body.id);
+        await saveStoreAsync(store);
+        break;
+      }
+
+      /* ---------------- SYNC V2.0 LAUNCH MENU, DUAL WAVES & CLEAN DATA ---------------- */
+      case "UPGRADE_TO_V2_LAUNCH_MENU": {
+        const freshDrop = buildLaunchDropConfig();
+        // Preserve coming_soon_enabled if already toggled on!
+        freshDrop.coming_soon_enabled = Boolean(store.drop.coming_soon_enabled);
+        store.active_drop_id = freshDrop.id;
+        store.drops = [freshDrop];
+        store.drop = freshDrop;
+        store.menu = structuredClone(LAUNCH_MENU_V2);
+        store.slots = buildDefaultSlotsV2(freshDrop.id);
+        if (body.clearDemoOrders !== false) {
+          store.orders = [];
+          store.feedback = [];
+        }
+        if (body.clearDemoWaitlist) {
+          store.waitlist = [];
+        }
         await saveStoreAsync(store);
         break;
       }
