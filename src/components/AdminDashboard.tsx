@@ -65,6 +65,7 @@ interface PeriodStat {
 interface AdminSnapshot {
   storageMode: "VERCEL_BLOB_PRIVATE" | "LOCAL_FILE";
   emailConfigured: boolean;
+  squareConfigured?: boolean;
   active_drop_id: string;
   drops: DropConfig[];
   drop: DropConfig;
@@ -146,6 +147,7 @@ function formatReadableDate(iso: string): string {
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
+    timeZone: "America/Edmonton",
   });
 }
 
@@ -156,6 +158,7 @@ function nextSaturdayLabel(iso: string): string {
     weekday: "long",
     month: "short",
     day: "numeric",
+    timeZone: "America/Edmonton",
   });
 }
 
@@ -755,6 +758,20 @@ export function AdminDashboard() {
             <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-bold text-emerald-300">
               <Database className="h-3 w-3" />
               {data.storageMode === "VERCEL_BLOB_PRIVATE" ? "Cloud DB Saved" : "Local File DB"}
+            </span>
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold ${
+                data.squareConfigured
+                  ? "border-emerald-400/30 bg-emerald-500/15 text-emerald-300"
+                  : "border-[#E2B660]/40 bg-[#C85A32]/20 text-[#E2B660]"
+              }`}
+              title={
+                data.squareConfigured
+                  ? "Square Canada live checkout is connected"
+                  : "Add SQUARE_ACCESS_TOKEN, SQUARE_LOCATION_ID, and SQUARE_WEBHOOK_SIGNATURE_KEY in Vercel before taking live card payments"
+              }
+            >
+              {data.squareConfigured ? "Square Live" : "Square Keys Pending"}
             </span>
 
             {/* PERIOD SELECTOR */}

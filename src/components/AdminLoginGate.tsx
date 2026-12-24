@@ -65,7 +65,7 @@ export function AdminLoginGate() {
               type="email"
               required
               autoComplete="username"
-              placeholder="vmnasims@gmail.com"
+              placeholder="operator@nasims.ca"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="mt-1.5 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-4 py-3 text-sm text-[#F6F1E9] placeholder:text-[#F6F1E9]/35 outline-none focus:border-[#E2B660]"

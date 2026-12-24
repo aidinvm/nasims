@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import {
   CheckCircle2,
@@ -67,24 +67,37 @@ export function CheckoutDrawer({
 
   const lunchSlots = useMemo(
     () =>
-      kitchenSlots.filter(
-        (s) => s.wave === "LUNCH" || parseInt(s.window_start.split(":")[0], 10) < 15
+      kitchenSlots.filter((s) =>
+        s.wave ? s.wave === "LUNCH" : parseInt(s.window_start.split(":")[0], 10) < 15
       ),
     [kitchenSlots]
   );
 
   const dinnerSlots = useMemo(
     () =>
-      kitchenSlots.filter(
-        (s) => s.wave === "DINNER" || parseInt(s.window_start.split(":")[0], 10) >= 15
+      kitchenSlots.filter((s) =>
+        s.wave ? s.wave === "DINNER" : parseInt(s.window_start.split(":")[0], 10) >= 15
       ),
     [kitchenSlots]
   );
 
   const [fulfillment, setFulfillment] = useState<FulfillmentType>("KITCHEN_PICKUP");
   const [selectedSlotId, setSelectedSlotId] = useState<string>(
-    kitchenSlots[0]?.id || ""
+    kitchenSlots.find((s) => s.booked_count < s.max_capacity)?.id || kitchenSlots[0]?.id || ""
   );
+
+  useEffect(() => {
+    const validCurrent = kitchenSlots.find(
+      (s) => s.id === selectedSlotId && s.booked_count < s.max_capacity
+    );
+    if (!validCurrent) {
+      const nextOpen =
+        kitchenSlots.find((s) => s.booked_count < s.max_capacity)?.id ||
+        kitchenSlots[0]?.id ||
+        "";
+      setSelectedSlotId(nextOpen);
+    }
+  }, [kitchenSlots, selectedSlotId]);
   const [postalCode, setPostalCode] = useState("");
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [customerName, setCustomerName] = useState("");
@@ -542,25 +555,34 @@ export function CheckoutDrawer({
                 {/* Dual-Wave Saturday Pickup Slot Selector */}
                 {fulfillment === "KITCHEN_PICKUP" && (
                   <div className="space-y-3 pt-1">
-                    {lunchSlots.length > 0 && (
-                      <div>
-                        <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#6A645E]">
-                          Wave 1 — Lunch / Post-Workout (12:30 – 2:30 PM)
-                        </p>
-                        <div className="grid grid-cols-2 gap-2">
-                          {lunchSlots.map(renderSlotBtn)}
-                        </div>
-                      </div>
-                    )}
-                    {dinnerSlots.length > 0 && (
-                      <div>
-                        <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#6A645E]">
-                          Wave 2 — Saturday Dinner / Sunday Meal Prep (4:30 – 6:30 PM)
-                        </p>
-                        <div className="grid grid-cols-2 gap-2">
-                          {dinnerSlots.map(renderSlotBtn)}
-                        </div>
-                      </div>
+                    {kitchenSlots.length === 0 ? (
+                      <p className="rounded-xl border border-[#C85A32]/30 bg-[#FCF9F4] p-3 text-xs font-semibold text-[#A94724]">
+                        No Saturday pickup slots are currently open — please choose Calgary Zone
+                        Delivery above or contact hello@nasims.ca.
+                      </p>
+                    ) : (
+                      <>
+                        {lunchSlots.length > 0 && (
+                          <div>
+                            <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#6A645E]">
+                              Wave 1 — Lunch / Post-Workout (12:30 – 2:30 PM)
+                            </p>
+                            <div className="grid grid-cols-2 gap-2">
+                              {lunchSlots.map(renderSlotBtn)}
+                            </div>
+                          </div>
+                        )}
+                        {dinnerSlots.length > 0 && (
+                          <div>
+                            <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-[#6A645E]">
+                              Wave 2 — Saturday Dinner / Sunday Meal Prep (4:30 – 6:30 PM)
+                            </p>
+                            <div className="grid grid-cols-2 gap-2">
+                              {dinnerSlots.map(renderSlotBtn)}
+                            </div>
+                          </div>
+                        )}
+                      </>
                     )}
                   </div>
                 )}

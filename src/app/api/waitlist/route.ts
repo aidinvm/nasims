@@ -5,14 +5,23 @@ import { sendWaitlistEmails } from "@/lib/email";
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const firstName = String(body.first_name || "").trim();
-    const phone = String(body.phone || "").trim();
-    const email = String(body.email || "").trim();
-    const zone = String(body.preferred_zone || "NW").trim();
+    const firstName = String(body.first_name || "").trim().slice(0, 60);
+    const phone = String(body.phone || "").trim().slice(0, 25);
+    const email = String(body.email || "").trim().slice(0, 120);
+    const zone = ["NW", "NE", "SW", "SE", "CENTRAL"].includes(String(body.preferred_zone || "").trim().toUpperCase())
+      ? String(body.preferred_zone).trim().toUpperCase()
+      : "NW";
 
     if (!phone && !email) {
       return NextResponse.json(
         { error: "Please enter your mobile number or email for Wednesday 11:00 AM VIP early access." },
+        { status: 400 }
+      );
+    }
+
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return NextResponse.json(
+        { error: "Please enter a valid email address." },
         { status: 400 }
       );
     }

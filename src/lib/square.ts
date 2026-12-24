@@ -148,8 +148,10 @@ export function verifySquareWebhookSignature(params: {
   const hmac = crypto.createHmac("sha256", cfg.webhookSignatureKey);
   hmac.update(params.notificationUrl + params.rawBody);
   const expected = hmac.digest("base64");
-  return crypto.timingSafeEqual(
-    Buffer.from(expected),
-    Buffer.from(params.signatureHeader)
-  );
+  const expectedBuf = Buffer.from(expected, "utf8");
+  const providedBuf = Buffer.from(params.signatureHeader, "utf8");
+  if (expectedBuf.length !== providedBuf.length) {
+    return false;
+  }
+  return crypto.timingSafeEqual(expectedBuf, providedBuf);
 }

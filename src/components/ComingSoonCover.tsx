@@ -15,6 +15,7 @@ export function ComingSoonCover({ headline, message }: ComingSoonCoverProps) {
   const [email, setEmail] = useState("");
   const [zone, setZone] = useState("NW");
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<{ vipNumber: number; message: string } | null>(
     null
   );
@@ -23,6 +24,7 @@ export function ComingSoonCover({ headline, message }: ComingSoonCoverProps) {
     e.preventDefault();
     if (!phone.trim() && !email.trim()) return;
     setSubmitting(true);
+    setError(null);
     try {
       const res = await fetch("/api/waitlist", {
         method: "POST",
@@ -40,7 +42,11 @@ export function ComingSoonCover({ headline, message }: ComingSoonCoverProps) {
         setFirstName("");
         setPhone("");
         setEmail("");
+      } else {
+        setError(data.error || "Could not join waitlist. Please check your details.");
       }
+    } catch {
+      setError("Network error — please try again.");
     } finally {
       setSubmitting(false);
     }
@@ -151,6 +157,11 @@ export function ComingSoonCover({ headline, message }: ComingSoonCoverProps) {
                   <option value="SE">Calgary SE</option>
                 </select>
               </div>
+              {error && (
+                <div className="rounded-xl border border-[#C85A32] bg-[#C85A32]/15 px-3.5 py-2.5 text-xs font-semibold text-[#F6F1E9]">
+                  {error}
+                </div>
+              )}
               <button
                 type="submit"
                 disabled={submitting}

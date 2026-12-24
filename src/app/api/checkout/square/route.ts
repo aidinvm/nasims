@@ -28,6 +28,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const squareCfg = getSquareConfig();
     const result = await reserveAndCreateOrder({
       customer_name,
       customer_phone,
@@ -39,6 +40,7 @@ export async function POST(req: NextRequest) {
       customer_notes,
       sms_opt_in: sms_opt_in !== false,
       payment_provider: "SQUARE",
+      payment_status: "PENDING",
       items: Array.isArray(items) ? items : [],
     });
 
@@ -47,7 +49,6 @@ export async function POST(req: NextRequest) {
     }
 
     const store = await getStoreAsync();
-    const squareCfg = getSquareConfig();
 
     if (squareCfg.isConfigured) {
       const origin = req.nextUrl.origin || "https://nasims.ca";

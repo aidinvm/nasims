@@ -13,6 +13,13 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json(
+      { error: "Unauthorized. Use /api/checkout/square for public orders." },
+      { status: 401 }
+    );
+  }
+
   try {
     const body = await req.json();
     const {

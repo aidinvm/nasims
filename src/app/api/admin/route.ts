@@ -14,6 +14,7 @@ import { getStorageMode, writeWeeklyPeriodArchive } from "@/lib/persistence";
 import { isEmailConfigured } from "@/lib/email";
 import { isAdminAuthenticated } from "@/lib/adminAuth";
 import { calculateExactCalories } from "@/lib/nutrition";
+import { getSquareConfig } from "@/lib/square";
 import {
   CustomerSummary,
   DropConfig,
@@ -163,6 +164,7 @@ function computeAdminSnapshot(store: DropStoreSnapshot) {
   return {
     storageMode: getStorageMode(),
     emailConfigured: isEmailConfigured(),
+    squareConfigured: getSquareConfig().isConfigured,
     active_drop_id: store.active_drop_id,
     drops: [...store.drops].sort(
       (a, b) => new Date(b.service_date).getTime() - new Date(a.service_date).getTime()
@@ -414,14 +416,15 @@ export async function POST(req: NextRequest) {
           );
         }
         const dropId = String(s.drop_id || store.active_drop_id);
+        const wave = s.wave === "DINNER" ? "DINNER" : "LUNCH";
         const newSlot: PickupSlot = {
           id: `slot-${Date.now().toString(36)}`,
           drop_id: dropId,
           tier: "KITCHEN_PICKUP",
-          wave: s.wave === "DINNER" ? "DINNER" : "LUNCH",
+          wave,
           label: String(s.label).trim(),
-          window_start: String(s.window_start || "12:30"),
-          window_end: String(s.window_end || "13:30"),
+          window_start: String(s.window_start || (wave === "DINNER" ? "16:30" : "12:30")),
+          window_end: String(s.window_end || (wave === "DINNER" ? "18:30" : "14:30")),
           max_capacity: Math.max(1, Number(s.max_capacity)),
           booked_count: 0,
           is_hidden: false,
@@ -437,7 +440,19 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ error: "Pickup slot not found." }, { status: 404, headers: NO_STORE_HEADERS });
         }
         if (typeof s.label === "string" && s.label.trim()) target.label = s.label.trim();
-        if (s.wave === "LUNCH" || s.wave === "DINNER") target.wave = s.wave;
+        if (s.wave === "LUNCH" || s.wave === "DINNER") {
+          target.wave = s.wave;
+          if (!s.window_start) {
+            target.window_start = s.wave === "DINNER" ? "16:30" : "12:30";
+            target.window_end = s.wave === "DINNER" ? "18:30" : "14:30";
+          }
+        }
+        if (typeof s.window_start === "string" && s.window_start.trim()) {
+          target.window_start = s.window_start.trim();
+        }
+        if (typeof s.window_end === "string" && s.window_end.trim()) {
+          target.window_end = s.window_end.trim();
+        }
         if (typeof s.max_capacity === "number" && s.max_capacity >= 1) {
           target.max_capacity = Math.round(s.max_capacity);
         }

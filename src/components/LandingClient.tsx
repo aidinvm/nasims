@@ -118,10 +118,28 @@ export function LandingClient({
   const [wlEmail, setWlEmail] = useState("");
   const [wlZone, setWlZone] = useState("NW");
   const [wlSubmitting, setWlSubmitting] = useState(false);
+  const [wlError, setWlError] = useState<string | null>(null);
   const [wlResult, setWlResult] = useState<{
     vipNumber: number;
     message: string;
   } | null>(null);
+  const [paidOrderBanner, setPaidOrderBanner] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    const ord = sp.get("order");
+    const paid = sp.get("paid");
+    if (ord && paid === "1") {
+      setPaidOrderBanner(ord);
+      sp.delete("order");
+      sp.delete("paid");
+      const nextUrl = sp.toString()
+        ? `${window.location.pathname}?${sp.toString()}`
+        : window.location.pathname;
+      window.history.replaceState({}, "", nextUrl);
+    }
+  }, []);
 
   const refreshLiveDrop = useCallback(async () => {
     try {
@@ -238,11 +256,38 @@ export function LandingClient({
   }
 
   function updateCartQty(key: string, delta: number) {
-    setCart((prev) =>
-      prev
+    setCart((prev) => {
+      const target = prev.find((c) => c.key === key);
+      if (!target) return prev;
+      if (delta > 0) {
+        const currentMainBoxes = prev
+          .filter((c) => c.item.category === "MAIN_BOX")
+          .reduce((sum, c) => sum + c.quantity, 0);
+        if (target.item.category === "MAIN_BOX" && currentMainBoxes + delta > maxBoxesPerOrder) {
+          setCapNotice(
+            `Limit ${maxBoxesPerOrder} main boxes per order so more Calgary households can grab this week's batch.`
+          );
+          setTimeout(() => setCapNotice(null), 4000);
+          return prev;
+        }
+        const skuTotalInCart = prev
+          .filter((c) => c.item.sku === target.item.sku)
+          .reduce((sum, c) => sum + c.quantity, 0);
+        const skuLeft = Math.max(0, target.item.initial_cap - target.item.sold_qty);
+        const effectiveLeft =
+          target.item.category === "MAIN_BOX"
+            ? Math.min(skuLeft, remainingMainBoxes)
+            : skuLeft;
+        if (skuTotalInCart + delta > effectiveLeft) {
+          setCapNotice(`Only ${effectiveLeft} left for ${target.item.name} in this batch.`);
+          setTimeout(() => setCapNotice(null), 4000);
+          return prev;
+        }
+      }
+      return prev
         .map((c) => (c.key === key ? { ...c, quantity: c.quantity + delta } : c))
-        .filter((c) => c.quantity > 0)
-    );
+        .filter((c) => c.quantity > 0);
+    });
   }
 
   async function handleWaitlistSubmit(e: React.FormEvent) {
@@ -250,6 +295,7 @@ export function LandingClient({
     if (!wlPhone.trim() && !wlEmail.trim()) return;
     setWlSubmitting(true);
     setWlResult(null);
+    setWlError(null);
     try {
       const res = await fetch("/api/waitlist", {
         method: "POST",
@@ -268,7 +314,11 @@ export function LandingClient({
         setWlName("");
         setWlPhone("");
         setWlEmail("");
+      } else {
+        setWlError(data.error || "Could not join the VIP list. Please check your details.");
       }
+    } catch {
+      setWlError("Network error — please try again.");
     } finally {
       setWlSubmitting(false);
     }
@@ -276,6 +326,26 @@ export function LandingClient({
 
   return (
     <div className="min-h-screen bg-[#2B3529] text-[#F6F1E9] pb-24 sm:pb-0">
+      {/* POST-SQUARE PAYMENT CONFIRMATION BANNER */}
+      {paidOrderBanner && (
+        <div className="border-b border-emerald-400/30 bg-emerald-900/95 px-4 py-3 text-center text-xs font-semibold text-white">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-3">
+            <span className="inline-flex items-center gap-1.5">
+              <CheckCircle2 className="h-4 w-4 text-emerald-300" />
+              Payment received! Order <strong>{paidOrderBanner}</strong> is confirmed — check your
+              inbox for your receipt from <strong>orders@nasims.ca</strong>.
+            </span>
+            <button
+              type="button"
+              onClick={() => setPaidOrderBanner(null)}
+              className="rounded-lg bg-white/15 px-2.5 py-1 text-[11px] font-bold hover:bg-white/25"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* SLIM CATERING / TEAM ORDER UTILITY BAR */}
       <div className="border-b border-[#F6F1E9]/10 bg-[#1F1D1B] px-4 py-2 text-center text-xs text-[#F6F1E9]/85">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-3 gap-y-1">
@@ -1187,6 +1257,11 @@ export function LandingClient({
                         <option value="SE">Calgary SE</option>
                       </select>
                     </div>
+                    {wlError && (
+                      <div className="rounded-xl border border-[#C85A32] bg-[#C85A32]/15 px-3.5 py-2.5 text-xs font-semibold text-[#F6F1E9]">
+                        {wlError}
+                      </div>
+                    )}
                     <button
                       type="submit"
                       disabled={wlSubmitting}
