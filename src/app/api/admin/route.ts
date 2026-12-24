@@ -515,7 +515,7 @@ export async function POST(req: NextRequest) {
             m.reheating_instructions || "Warm gently in a 400°F oven for 4–5 minutes."
           ).trim(),
           image_url: String(m.image_url || "/images/nsm-01-kabab-bowl-real.jpg").trim(),
-          serving_style: String(m.serving_style || "Eat Hot Now").trim(),
+          serving_style: String(m.serving_style || "Served Hot • Ready to Eat").trim(),
           halal_available: Boolean(m.halal_available),
           allergens: String(m.allergens || "").trim() || undefined,
           is_active: m.is_active !== false,

@@ -230,7 +230,7 @@ export function AdminDashboard() {
   const [mImage, setMImage] = useState("/images/nsm-01-kabab-bowl-real.jpg");
   const [mDesc, setMDesc] = useState("");
   const [mReheat, setMReheat] = useState("");
-  const [mServingStyle, setMServingStyle] = useState("Eat Hot Now");
+  const [mServingStyle, setMServingStyle] = useState("Served Hot • Ready to Eat");
   const [mHalalAvailable, setMHalalAvailable] = useState(false);
   const [mAllergens, setMAllergens] = useState("");
   const [mActive, setMActive] = useState(true);
@@ -503,7 +503,7 @@ export function AdminDashboard() {
     setMImage("/images/nsm-01-kabab-bowl-real.jpg");
     setMDesc("");
     setMReheat("Warm gently in a 400°F oven for 4–5 minutes.");
-    setMServingStyle("Eat Hot Now");
+    setMServingStyle("Served Hot • Ready to Eat");
     setMHalalAvailable(false);
     setMAllergens("");
     setMActive(true);
@@ -533,7 +533,7 @@ export function AdminDashboard() {
     setMImage(item.image_url);
     setMDesc(item.description);
     setMReheat(item.reheating_instructions);
-    setMServingStyle(item.serving_style || "Eat Hot Now");
+    setMServingStyle(item.serving_style || "Served Hot • Ready to Eat");
     setMHalalAvailable(Boolean(item.halal_available));
     setMAllergens(item.allergens || "");
     setMActive(item.is_active);
@@ -2379,7 +2379,7 @@ export function AdminDashboard() {
                     <label className="text-[11px] text-[#F6F1E9]/70">Serving Style Badge</label>
                     <input
                       type="text"
-                      placeholder="e.g. Eat Hot Now / Oven Finish in 8 Mins"
+                      placeholder="e.g. Served Hot • Ready to Eat / Served Chilled"
                       value={mServingStyle}
                       onChange={(e) => setMServingStyle(e.target.value)}
                       className="mt-1 w-full rounded-xl border border-[#F6F1E9]/15 bg-[#1F1D1B] px-3 py-2 text-sm outline-none"

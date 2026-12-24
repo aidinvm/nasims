@@ -70,8 +70,8 @@ export const LAUNCH_MENU_V2: MenuItem[] = [
       "Saffron Basmati & Dry Tahdig Sleeve (g)": 260,
     },
     reheating_instructions:
-      "Ready to eat hot right away. If reheating later, keep the dry tahdig sleeve out, warm the bowl covered for 2 min, then snap the crispy tahdig on top.",
-    serving_style: "Eat Hot Now",
+      "100% fully cooked and served hot — snap the crispy tahdig from its dry sleeve right on top. Saving half for Sunday meal prep? Refrigerate within 2 hours, keep tahdig out, and warm covered for 2 min.",
+    serving_style: "Served Hot • Ready to Eat",
     halal_available: true,
     allergens:
       "Gluten-Free & Dairy-Free recipe. Prepared in a commercial kitchen that handles wheat, dairy, egg, sesame & nuts.",
@@ -89,7 +89,7 @@ export const LAUNCH_MENU_V2: MenuItem[] = [
     slug: "crispy-square-pan-pizza",
     tagline: "Caramelized Crispy Cheese Edges & Whipped Ricotta",
     description:
-      "Thick, airy golden-edged 10×18 square pan pizza par-baked so the crust snaps crisp in your oven, loaded with flame-grilled Alberta sirloin or saffron chicken, creamy whipped ricotta dollops, bright tomato sauce, and fresh basil.",
+      "Thick, airy golden-edged 10×18 Detroit-style square pan pizza baked fully to a crispy caramelized cheese crust, loaded with flame-grilled Alberta sirloin or saffron chicken, creamy whipped ricotta dollops, bright tomato sauce, and fresh basil.",
     category: "MAIN_BOX",
     base_price: 42,
     protein_grams: 112,
@@ -100,13 +100,13 @@ export const LAUNCH_MENU_V2: MenuItem[] = [
     vessel_type: "SQUARE_BOX",
     vessel_label: "Matte Square Pizza Box",
     prep_weights_grams: {
-      "Par-Baked Square Pan Crust": 1,
+      "Square Pan Pizza Crust (10×18)": 1,
       "Grilled Sirloin / Saffron Chicken (g)": 250,
       "Whipped Ricotta & Tomato Base (g)": 180,
     },
     reheating_instructions:
-      "Par-baked for crisp travel: slide slices directly onto a 450°F oven rack or air fryer for 6–8 minutes until the bottom snaps golden and edges sizzle.",
-    serving_style: "Oven / Air-Fryer Finish in 8 Mins",
+      "100% fully baked and served hot & ready to eat. Driving 20+ mins home or reheating leftovers? Slide slices directly onto a 425°F oven rack or air fryer for 3–4 minutes to restore that crispy caramelized edge.",
+    serving_style: "Served Hot • Ready to Eat",
     halal_available: true,
     allergens: "Contains: Wheat/Gluten, Dairy.",
     image_url: "/images/nsm-02-square-pizza-real.jpg",
@@ -139,8 +139,8 @@ export const LAUNCH_MENU_V2: MenuItem[] = [
       "Roasted Tomato-Ricotta Cream (g)": 300,
     },
     reheating_instructions:
-      "Ready to eat hot right away. For later meal prep, remove lid and warm directly in the foil pan at 400°F for 8–10 minutes until bubbling.",
-    serving_style: "Eat Hot Now",
+      "100% fully baked and served bubbling hot in an oven-safe foil pan. For next-day meal prep, remove lid and warm directly in the foil pan at 400°F for 8–10 minutes.",
+    serving_style: "Served Hot • Ready to Eat",
     halal_available: true,
     allergens: "Contains: Wheat/Gluten, Dairy.",
     image_url: "/images/nsm-03-baked-rigatoni-real.jpg",
@@ -170,8 +170,9 @@ export const LAUNCH_MENU_V2: MenuItem[] = [
     prep_weights_grams: {
       "Mom's Tiramisu Share Tray (2 Squares)": 1,
     },
-    reheating_instructions: "Serve chilled straight from the fridge. Best enjoyed within 48 hours.",
-    serving_style: "Serve Chilled",
+    reheating_instructions:
+      "Served chilled (≤ 4°C) in a separate cool bag. Ready to enjoy straight from the fridge; best within 48 hours.",
+    serving_style: "Served Chilled",
     halal_available: false,
     allergens: "Contains: Wheat/Gluten, Dairy, Egg.",
     image_url: "/images/nsm-04-tiramisu-real.jpg",
@@ -201,8 +202,8 @@ export const LAUNCH_MENU_V2: MenuItem[] = [
       "Hearth Fantasy Bread Loaf": 2,
     },
     reheating_instructions:
-      "Warm directly on a 425°F oven rack for 3 minutes for a crackling blistered crust.",
-    serving_style: "Oven Finish in 3 Mins",
+      "100% fully baked and served warm, ready to tear and dip. Want an extra-crackling crust later? Warm directly on a 425°F oven rack for 2–3 minutes.",
+    serving_style: "Fresh Baked • Served Warm",
     halal_available: false,
     allergens: "Contains: Wheat/Gluten. May contain traces of Sesame.",
     image_url: "/images/nsm-05-flatbread-tear-real.jpg",
@@ -233,8 +234,8 @@ export const LAUNCH_MENU_V2: MenuItem[] = [
       "Seared Garlic Cremini Mushrooms (g)": 75,
     },
     reheating_instructions:
-      "Ready to eat hot right away, or warm in a hot skillet for 60 seconds.",
-    serving_style: "Eat Hot Now",
+      "100% fully grilled and served hot & ready to eat. Reheating later? Toss in a hot skillet for 60 seconds.",
+    serving_style: "Served Hot • Ready to Eat",
     halal_available: true,
     allergens:
       "Gluten-Free & Dairy-Free recipe. Prepared in a shared commercial kitchen.",
@@ -266,8 +267,9 @@ export const LAUNCH_MENU_V2: MenuItem[] = [
       "Garlic-Herb Yogurt Cup (2 oz)": 1,
       "Charred Chili Oil Cup (2 oz)": 1,
     },
-    reheating_instructions: "Serve cool yogurt & room-temp chili oil right on top.",
-    serving_style: "Ready to Dip",
+    reheating_instructions:
+      "Served chilled and ready to dip — spoon cool garlic-herb yogurt and drizzle charred chili oil straight over any hot dish.",
+    serving_style: "Served Chilled",
     halal_available: false,
     allergens: "Contains: Dairy (Yogurt).",
     image_url: "/images/nsm-07-sauce-duo-real.jpg",

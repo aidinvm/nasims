@@ -53,7 +53,7 @@ function buildFaqs(weeklyBoxCap: number, startingPerPerson: string) {
     },
     {
       q: "Which Saturday pickup wave should I pick — Lunch or Dinner?",
-      a: "Wave 1 (12:30 PM – 2:30 PM) is built for Saturday lunch and post-workout fuel. Wave 2 (4:30 PM – 6:30 PM) is ideal for Saturday family dinner or Sunday meal prep. Every dish card clearly states whether it is Eat Hot Now or a crisp 8-minute Oven / Air-Fryer Finish.",
+      a: "Wave 1 (12:30 PM – 2:30 PM) is built for Saturday lunch and post-workout fuel. Wave 2 (4:30 PM – 6:30 PM) is ideal for Saturday family dinner or Sunday meal prep. Every savory dish leaves our kitchen 100% fully cooked and served hot (≥ 60°C), while tiramisu and sauces are packed chilled (≤ 4°C).",
     },
     {
       q: "What is your cancellation & late-pickup policy?",
@@ -695,8 +695,18 @@ export function LandingClient({
                     {/* Bottom-Left Serving Style Badge */}
                     {item.serving_style && (
                       <div className="absolute bottom-3 left-3.5">
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#1F1D1B]/85 px-3 py-1 text-[11px] font-bold text-[#F6F1E9] backdrop-blur-sm">
-                          <Flame className="h-3 w-3 text-[#E2B660]" />
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold backdrop-blur-sm ${
+                            item.serving_style.toLowerCase().includes("chilled")
+                              ? "bg-[#1F1D1B]/85 text-sky-200 border border-sky-300/30"
+                              : "bg-[#1F1D1B]/85 text-[#F6F1E9]"
+                          }`}
+                        >
+                          {item.serving_style.toLowerCase().includes("chilled") ? (
+                            <span className="h-2 w-2 rounded-full bg-sky-300" />
+                          ) : (
+                            <Flame className="h-3 w-3 text-[#E2B660]" />
+                          )}
                           {item.serving_style}
                         </span>
                       </div>
@@ -1012,7 +1022,8 @@ export function LandingClient({
                 <h4 className="text-sm font-bold">Built to Travel Crisp & Hot</h4>
                 <p className="mt-1 text-xs leading-relaxed text-[#3D3935]">
                   Crispy tahdig travels in a dry sleeve, baked rigatoni stays bubbling in foil
-                  pans, and square pan pies par-bake for an 8-minute crunch at home.
+                  pans, and fully baked square pan pies travel hot in vented boxes — with quick
+                  reheating tips included for leftovers.
                 </p>
               </div>
             </div>

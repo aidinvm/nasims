@@ -17,6 +17,10 @@ Every production deployment to **https://nasims.ca** is tracked with an annotate
 
 ## Releases
 
+### `v2.2.3` — 2026-12-23 (Option A: 100% Fully Cooked Served Hot vs. Served Chilled Standards)
+- **Removed All Par-Baked / Oven-Finish Wording:** Updated `NSM-02` (10×18 Crispy Square Pan Pizza) description, FAQ, and quality pillar so customers clearly know every savory meal leaves the kitchen **100% fully cooked and served hot (≥ 60°C)** — with optional leftover/crisp-up tips tucked cleanly inside the collapsible reheating guide.
+- **Unified Honest Serving Badges:** Standardized badges to **`Served Hot • Ready to Eat`** (`NSM-01`, `NSM-02`, `NSM-03`, `NSM-06`), **`Fresh Baked • Served Warm`** (`NSM-05`), and **`Served Chilled`** (`NSM-04`, `NSM-07`) with distinct visual cues on `LandingClient.tsx`.
+
 ### `v2.2.2` — 2026-12-23 (Aligned Inline Macro Row + Kept Bold Photo Protein Badge)
 - Reverted the card body macro row in `LandingClient.tsx` to clean inline alignment (`Protein • Carbs • Fat • kcal`) while keeping the larger, bolder top-left golden Protein badge on every dish photo untouched.
 
