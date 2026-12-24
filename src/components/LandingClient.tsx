@@ -731,29 +731,23 @@ export function LandingClient({
                         {item.description}
                       </p>
 
-                      {/* Verified Macro Bar (4P + 4C + 9F) — High-Impact Protein Callout */}
-                      <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-[#C85A32]/25 bg-[#FCF9F4] px-3.5 py-2.5 tabular-nums shadow-sm">
-                        <div className="inline-flex items-baseline gap-1.5 rounded-xl bg-[#C85A32] px-3 py-1.5 text-[#F6F1E9] shadow-sm">
-                          <span className="text-xl font-black leading-none tracking-tight sm:text-2xl">
-                            {item.protein_grams}g
-                          </span>
-                          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#F6F1E9]/95">
-                            Protein
-                          </span>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-semibold text-[#3D3935]">
-                          <span>
-                            <strong className="font-bold text-[#1F1D1B]">{item.carbs_grams}g</strong> Carbs
-                          </span>
-                          <span className="text-[#1F1D1B]/25">•</span>
-                          <span>
-                            <strong className="font-bold text-[#1F1D1B]">{item.fat_grams}g</strong> Fat
-                          </span>
-                          <span className="text-[#1F1D1B]/25">•</span>
-                          <span>
-                            <strong className="font-bold text-[#1F1D1B]">{item.calories.toLocaleString()}</strong> kcal
-                          </span>
-                        </div>
+                      {/* Verified Macro Row (4P + 4C + 9F) */}
+                      <div className="mt-4 flex flex-wrap items-center gap-x-3.5 gap-y-1 rounded-xl bg-[#FCF9F4] px-3.5 py-2 text-xs font-medium text-[#3D3935] tabular-nums">
+                        <span>
+                          <strong className="text-[#C85A32]">{item.protein_grams}g</strong> Protein
+                        </span>
+                        <span>•</span>
+                        <span>
+                          <strong>{item.carbs_grams}g</strong> Carbs
+                        </span>
+                        <span>•</span>
+                        <span>
+                          <strong>{item.fat_grams}g</strong> Fat
+                        </span>
+                        <span>•</span>
+                        <span>
+                          <strong>{item.calories.toLocaleString()}</strong> kcal
+                        </span>
                       </div>
                     </div>
 

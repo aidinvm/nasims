@@ -17,6 +17,9 @@ Every production deployment to **https://nasims.ca** is tracked with an annotate
 
 ## Releases
 
+### `v2.2.2` — 2026-12-23 (Aligned Inline Macro Row + Kept Bold Photo Protein Badge)
+- Reverted the card body macro row in `LandingClient.tsx` to clean inline alignment (`Protein • Carbs • Fat • kcal`) while keeping the larger, bolder top-left golden Protein badge on every dish photo untouched.
+
 ### `v2.2.1` — 2026-12-23 (Cleaner Main Dish Descriptions & High-Impact Protein Macro Callouts)
 - **Removed Gram Callouts from Main Dish Descriptions:** Dropped `"360g cooked"`, `"250g"`, and `"280g"` from customer-facing descriptions on `NSM-01`, `NSM-02`, and `NSM-03` (keeping internal kitchen prep sheet weights intact) so verified protein macros take center stage.
 - **Bigger, Bolder First-Sight Protein Callouts:** Upgraded the top-left card protein badge (`text-base sm:text-lg font-black`) and added a bold burnt-terracotta hero protein pill (`text-xl sm:text-2xl font-black`) inside every card's macro bar in `LandingClient.tsx`.
