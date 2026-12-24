@@ -561,14 +561,24 @@ export async function POST(req: NextRequest) {
           target.category = m.category as MenuCategory;
         }
         if (typeof m.base_price === "number" && m.base_price > 0) target.base_price = m.base_price;
+        let macrosChanged = false;
         if (typeof m.protein_grams === "number" && m.protein_grams >= 0) {
+          if (Math.round(m.protein_grams) !== target.protein_grams) macrosChanged = true;
           target.protein_grams = Math.round(m.protein_grams);
         }
         if (typeof m.carbs_grams === "number" && m.carbs_grams >= 0) {
+          if (Math.round(m.carbs_grams) !== target.carbs_grams) macrosChanged = true;
           target.carbs_grams = Math.round(m.carbs_grams);
         }
         if (typeof m.fat_grams === "number" && m.fat_grams >= 0) {
+          if (Math.round(m.fat_grams) !== target.fat_grams) macrosChanged = true;
           target.fat_grams = Math.round(m.fat_grams);
+        }
+        if (m.protein_choice_macros && typeof m.protein_choice_macros === "object") {
+          target.protein_choice_macros = m.protein_choice_macros;
+        } else if (macrosChanged) {
+          // Clear old static per-choice overrides so dynamic macro deltas recalculate cleanly from the new base macros
+          target.protein_choice_macros = undefined;
         }
         if (m.auto_calc_calories === true) {
           target.calories = calculateExactCalories(

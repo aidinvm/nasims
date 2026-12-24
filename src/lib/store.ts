@@ -18,6 +18,7 @@ import {
 } from "./persistence";
 import { getEffectiveStoreState, getNextWeeklyCycle } from "./dropWindow";
 import { verifyVipAccessToken } from "./vipAccess";
+import { resolveMacrosForChoice } from "./nutrition";
 
 export function buildLaunchDropConfig(): DropConfig {
   const cycle = getNextWeeklyCycle();
@@ -82,6 +83,11 @@ export const LAUNCH_MENU_V2: MenuItem[] = [
     initial_cap: 22,
     sold_qty: 0,
     protein_choices: ["Beef & Chicken", "Charred Beef", "Saffron Chicken"],
+    protein_choice_macros: {
+      "Beef & Chicken": { protein_grams: 102, carbs_grams: 84, fat_grams: 34, calories: 1050 },
+      "Charred Beef": { protein_grams: 94, carbs_grams: 85, fat_grams: 46, calories: 1130 },
+      "Saffron Chicken": { protein_grams: 110, carbs_grams: 83, fat_grams: 22, calories: 970 },
+    },
   },
   {
     id: "item-nsm-02",
@@ -116,6 +122,11 @@ export const LAUNCH_MENU_V2: MenuItem[] = [
     initial_cap: 18,
     sold_qty: 0,
     protein_choices: ["Half & Half", "Grilled Sirloin", "Saffron Chicken"],
+    protein_choice_macros: {
+      "Half & Half": { protein_grams: 112, carbs_grams: 116, fat_grams: 48, calories: 1344 },
+      "Grilled Sirloin": { protein_grams: 110, carbs_grams: 115, fat_grams: 52, calories: 1368 },
+      "Saffron Chicken": { protein_grams: 114, carbs_grams: 117, fat_grams: 44, calories: 1320 },
+    },
   },
   {
     id: "item-nsm-03",
@@ -150,6 +161,11 @@ export const LAUNCH_MENU_V2: MenuItem[] = [
     initial_cap: 20,
     sold_qty: 0,
     protein_choices: ["Beef & Chicken", "Charred Beef", "Saffron Chicken"],
+    protein_choice_macros: {
+      "Beef & Chicken": { protein_grams: 108, carbs_grams: 110, fat_grams: 38, calories: 1214 },
+      "Charred Beef": { protein_grams: 102, carbs_grams: 111, fat_grams: 46, calories: 1266 },
+      "Saffron Chicken": { protein_grams: 114, carbs_grams: 109, fat_grams: 30, calories: 1162 },
+    },
   },
   {
     id: "item-nsm-04",
@@ -246,6 +262,11 @@ export const LAUNCH_MENU_V2: MenuItem[] = [
     initial_cap: 25,
     sold_qty: 0,
     protein_choices: ["Half & Half", "Grilled Sirloin", "Saffron Chicken"],
+    protein_choice_macros: {
+      "Half & Half": { protein_grams: 63, carbs_grams: 5, fat_grams: 13, calories: 389 },
+      "Grilled Sirloin": { protein_grams: 61, carbs_grams: 4, fat_grams: 16, calories: 404 },
+      "Saffron Chicken": { protein_grams: 65, carbs_grams: 6, fat_grams: 10, calories: 374 },
+    },
   },
   {
     id: "item-nsm-07",
@@ -521,15 +542,16 @@ export async function reserveAndCreateOrder(input: CreateOrderInput): Promise<{
         error: `${skuItem.name} does not have enough remaining availability in this batch.`,
       };
     }
+    const chosenMacros = resolveMacrosForChoice(skuItem, req.protein_choice);
     subtotal += skuItem.base_price * req.quantity;
-    totalProtein += skuItem.protein_grams * req.quantity;
+    totalProtein += chosenMacros.protein_grams * req.quantity;
     resolvedItems.push({
       menu_item_id: skuItem.id,
       sku: skuItem.sku,
       name: skuItem.name,
       quantity: req.quantity,
       unit_price: skuItem.base_price,
-      protein_grams: skuItem.protein_grams,
+      protein_grams: chosenMacros.protein_grams,
       protein_choice: req.protein_choice,
     });
   }

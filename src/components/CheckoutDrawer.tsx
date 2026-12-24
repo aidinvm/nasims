@@ -22,6 +22,7 @@ import {
   Order,
   PickupSlot,
 } from "@/lib/types";
+import { resolveMacrosForChoice } from "@/lib/nutrition";
 
 export interface CartEntry {
   key: string;
@@ -115,7 +116,8 @@ export function CheckoutDrawer({
 
   const subtotal = cart.reduce((sum, c) => sum + c.item.base_price * c.quantity, 0);
   const totalProtein = cart.reduce(
-    (sum, c) => sum + c.item.protein_grams * c.quantity,
+    (sum, c) =>
+      sum + resolveMacrosForChoice(c.item, c.protein_choice).protein_grams * c.quantity,
     0
   );
   const amountToFreeDelivery = Math.max(0, drop.free_delivery_threshold - subtotal);

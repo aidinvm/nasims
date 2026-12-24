@@ -27,6 +27,7 @@ import {
 import { DropConfig, MenuCategory, MenuItem, PickupSlot } from "@/lib/types";
 import { downloadDropCalendarReminder } from "@/lib/calendarIcs";
 import { getEffectiveStoreState } from "@/lib/dropWindow";
+import { resolveMacrosForChoice } from "@/lib/nutrition";
 import { CountdownPill } from "./CountdownPill";
 import { CartEntry, CheckoutDrawer } from "./CheckoutDrawer";
 
@@ -217,7 +218,8 @@ export function LandingClient({
   const cartItemCount = cart.reduce((sum, c) => sum + c.quantity, 0);
   const cartSubtotal = cart.reduce((sum, c) => sum + c.item.base_price * c.quantity, 0);
   const cartTotalProtein = cart.reduce(
-    (sum, c) => sum + c.item.protein_grams * c.quantity,
+    (sum, c) =>
+      sum + resolveMacrosForChoice(c.item, c.protein_choice).protein_grams * c.quantity,
     0
   );
 
@@ -727,6 +729,7 @@ export function LandingClient({
               const selectedProtein = item.protein_choices
                 ? proteinChoiceBySku[item.sku] || item.protein_choices[0]
                 : undefined;
+              const activeMacros = resolveMacrosForChoice(item, selectedProtein);
               const wasJustAdded = justAddedSku === item.sku;
               const detailsOpen = openDetailsSku === item.sku;
 
@@ -763,7 +766,7 @@ export function LandingClient({
                     <div className="absolute left-3.5 top-3.5 flex flex-wrap items-center gap-1.5">
                       <span className="inline-flex items-baseline gap-1.5 rounded-full border border-[#1F1D1B]/15 bg-[#E2B660] px-3.5 py-1.5 text-[#1F1D1B] shadow-lg tabular-nums">
                         <span className="text-base font-black leading-none tracking-tight sm:text-lg">
-                          {item.protein_grams}g
+                          {activeMacros.protein_grams}g
                         </span>
                         <span className="text-[11px] font-extrabold uppercase tracking-wider">
                           Protein
@@ -839,22 +842,22 @@ export function LandingClient({
                         {item.description}
                       </p>
 
-                      {/* Verified Macro Row (4P + 4C + 9F) */}
+                      {/* Verified Macro Row (4P + 4C + 9F) — Updates Live by Selected Protein */}
                       <div className="mt-4 flex flex-wrap items-center gap-x-3.5 gap-y-1 rounded-xl bg-[#FCF9F4] px-3.5 py-2 text-xs font-medium text-[#3D3935] tabular-nums">
                         <span>
-                          <strong className="text-[#C85A32]">{item.protein_grams}g</strong> Protein
+                          <strong className="text-[#C85A32]">{activeMacros.protein_grams}g</strong> Protein
                         </span>
                         <span>•</span>
                         <span>
-                          <strong>{item.carbs_grams}g</strong> Carbs
+                          <strong>{activeMacros.carbs_grams}g</strong> Carbs
                         </span>
                         <span>•</span>
                         <span>
-                          <strong>{item.fat_grams}g</strong> Fat
+                          <strong>{activeMacros.fat_grams}g</strong> Fat
                         </span>
                         <span>•</span>
                         <span>
-                          <strong>{item.calories.toLocaleString()}</strong> kcal
+                          <strong>{activeMacros.calories.toLocaleString()}</strong> kcal
                         </span>
                       </div>
                     </div>

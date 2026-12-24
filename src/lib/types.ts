@@ -38,6 +38,13 @@ export type PaymentProviderId =
   | "STRIPE"
   | "INTERAC_ETRANSFER";
 
+export interface MacroProfile {
+  protein_grams: number;
+  carbs_grams: number;
+  fat_grams: number;
+  calories: number;
+}
+
 export interface MenuItem {
   id: string;
   sku: string;
@@ -66,6 +73,7 @@ export interface MenuItem {
   initial_cap: number;
   sold_qty: number;
   protein_choices?: string[];
+  protein_choice_macros?: Record<string, MacroProfile>;
 }
 
 export interface PickupSlot {

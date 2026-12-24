@@ -1,3 +1,5 @@
+import { MacroProfile, MenuItem } from "./types";
+
 export interface NutritionIngredient {
   id: string;
   label: string;
@@ -316,5 +318,93 @@ export function computeMacroAnalytics(params: {
     perPersonKcal: Math.round(expectedKcal / servings),
     pricePerPerson: Number((price / servings).toFixed(2)),
     proteinPerDollar: Number((p / price).toFixed(1)),
+  };
+}
+
+/**
+ * Resolves exact macros & Atwater calories (4P + 4C + 9F) for a specific protein choice
+ * (e.g. "Beef & Chicken" vs "Charred Beef" vs "Saffron Chicken" or "Grilled Sirloin").
+ * - Uses explicit `item.protein_choice_macros[choice]` when defined.
+ * - Automatically derives realistic USDA-calibrated beef vs chicken deltas for any other dish
+ *   with protein choices so switching options ALWAYS updates P / C / F / kcal accurately.
+ */
+export function resolveMacrosForChoice(
+  item: Pick<
+    MenuItem,
+    | "protein_grams"
+    | "carbs_grams"
+    | "fat_grams"
+    | "calories"
+    | "category"
+    | "protein_choices"
+    | "protein_choice_macros"
+  >,
+  proteinChoice?: string
+): MacroProfile {
+  const base: MacroProfile = {
+    protein_grams: item.protein_grams,
+    carbs_grams: item.carbs_grams,
+    fat_grams: item.fat_grams,
+    calories: item.calories,
+  };
+
+  if (!proteinChoice) return base;
+
+  const explicit = item.protein_choice_macros?.[proteinChoice];
+  if (explicit) {
+    return {
+      protein_grams: explicit.protein_grams,
+      carbs_grams: explicit.carbs_grams,
+      fat_grams: explicit.fat_grams,
+      calories: calculateExactCalories(
+        explicit.protein_grams,
+        explicit.carbs_grams,
+        explicit.fat_grams
+      ),
+    };
+  }
+
+  const normalized = proteinChoice.toLowerCase();
+  // Mixed / half & half represents the dish's baseline macros
+  if (
+    normalized.includes("half") ||
+    (normalized.includes("beef") && normalized.includes("chicken")) ||
+    (normalized.includes("sirloin") && normalized.includes("chicken"))
+  ) {
+    return base;
+  }
+
+  const dishUsesSirloin =
+    normalized.includes("sirloin") ||
+    Boolean(item.protein_choices?.some((c) => c.toLowerCase().includes("sirloin")));
+  const isBeef = normalized.includes("beef") || normalized.includes("sirloin");
+  const isChicken = normalized.includes("chicken");
+
+  if (!isBeef && !isChicken) return base;
+
+  // Symmetric USDA-calibrated delta: AAA sirloin is leaner than ground koobideh/charred beef
+  const isMain = item.category === "MAIN_BOX";
+  const proteinDelta = dishUsesSirloin ? 2 : isMain ? 6 : 4;
+  const fatDelta = dishUsesSirloin ? (isMain ? 4 : 3) : isMain ? 10 : 6;
+  const carbDelta = dishUsesSirloin ? 1 : 1;
+
+  // Sirloin has 0g carbs while saffron marinade adds ~1g carbs; koobideh onion/seasoning adds ~1g carbs
+  const cDeltaSigned = dishUsesSirloin
+    ? isChicken
+      ? carbDelta
+      : -carbDelta
+    : isChicken
+    ? -carbDelta
+    : carbDelta;
+
+  const p = Math.max(0, base.protein_grams + (isChicken ? proteinDelta : -proteinDelta));
+  const c = Math.max(0, base.carbs_grams + cDeltaSigned);
+  const f = Math.max(0, base.fat_grams + (isChicken ? -fatDelta : fatDelta));
+
+  return {
+    protein_grams: p,
+    carbs_grams: c,
+    fat_grams: f,
+    calories: calculateExactCalories(p, c, f),
   };
 }

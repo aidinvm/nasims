@@ -17,6 +17,9 @@ Every production deployment to **https://nasims.ca** is tracked with an annotate
 
 ## Releases
 
+### `v2.4.1` — 2026-12-23 (Dynamic Per-Protein Macro & Calorie Switching)
+- **Live Protein Choice Macro Adjustment (`src/lib/nutrition.ts` + `LandingClient.tsx` + `CheckoutDrawer.tsx` + `store.ts`):** Selecting **`Beef & Chicken` / `Half & Half`**, **`Charred Beef` / `Grilled Sirloin`**, or **`Saffron Chicken`** on `NSM-01`, `NSM-02`, `NSM-03`, and `NSM-06` now dynamically updates the photo **Protein** badge, inline **Protein • Carbs • Fat • kcal** row (exact Atwater `4P + 4C + 9F`, 0 kcal variance), cart total protein, and server-side order protein totals!
+
 ### `v2.4.0` — 2026-12-23 (1-Click VIP Email Blasts, Signed 1-Hour Early-Access Links & VIP CSV Export)
 - **Cryptographically Signed VIP 1-Hour Early-Access Links (`src/lib/vipAccess.ts`):** Generates per-drop HMAC-SHA256 private links (`https://nasims.ca/?vip=...`) that unlock ordering on both storefront and server-side checkout (`reserveAndCreateOrder`) exactly 1 hour before the public release (e.g., Wed 11:00 AM MST) while keeping public checkout locked until noon.
 - **1-Click VIP Email Blast Panel (`/admin` → Customers & VIPs):** Powered by Resend Batch API (`/emails/batch` from `orders@nasims.ca`) with 3 modes (`Tue 6 PM Menu Preview`, `Wed 11 AM VIP Early Access`, `Custom Note`), a `Send Test to My Inbox First` preview button, copyable private VIP link, automatic recipient deduplication, `last_notified_at` tracking, and 1-click **Export VIP CSV**.
