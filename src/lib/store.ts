@@ -17,6 +17,7 @@ import {
   writePersistedSnapshot,
 } from "./persistence";
 import { getEffectiveStoreState, getNextWeeklyCycle } from "./dropWindow";
+import { verifyVipAccessToken } from "./vipAccess";
 
 export function buildLaunchDropConfig(): DropConfig {
   const cycle = getNextWeeklyCycle();
@@ -463,6 +464,7 @@ export interface CreateOrderInput {
   payment_provider?: PaymentProviderId;
   payment_status?: PaymentStatus;
   bypass_live_check?: boolean;
+  vip_token?: string;
   items: {
     sku: string;
     quantity: number;
@@ -478,7 +480,10 @@ export async function reserveAndCreateOrder(input: CreateOrderInput): Promise<{
   const store = await getStoreAsync();
 
   if (!input.bypass_live_check) {
-    const windowCheck = getEffectiveStoreState(store.drop);
+    const vipEarlyAccess = verifyVipAccessToken(store.drop.id, input.vip_token);
+    const windowCheck = getEffectiveStoreState(store.drop, Date.now(), {
+      vipEarlyAccess,
+    });
     if (!windowCheck.isAcceptingOrders) {
       return {
         ok: false,

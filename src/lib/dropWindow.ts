@@ -78,73 +78,103 @@ export function resolveActiveSchedule(
  */
 export function getEffectiveStoreState(
   drop: DropConfig,
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  options?: { vipEarlyAccess?: boolean }
 ): {
   state: EffectiveStoreState;
   opensAtMs: number;
+  vipOpensAtMs: number;
   closesAtMs: number;
   opensAtIso: string;
+  vipOpensAtIso: string;
   closesAtIso: string;
   serviceDateLabel: string;
   isAcceptingOrders: boolean;
+  isVipEarlyWindow: boolean;
 } {
   const sched = resolveActiveSchedule(drop, nowMs);
   const opensAtMs = new Date(sched.opensAtIso).getTime();
+  const vipOpensAtMs = Number.isNaN(opensAtMs) ? opensAtMs : opensAtMs - 60 * 60 * 1000;
+  const vipOpensAtIso = Number.isNaN(vipOpensAtMs)
+    ? sched.opensAtIso
+    : new Date(vipOpensAtMs).toISOString();
   const closesAtMs = new Date(sched.closesAtIso).getTime();
+  const effectiveOpenMs = options?.vipEarlyAccess ? vipOpensAtMs : opensAtMs;
 
   if (drop.status === "SOLD_OUT") {
     return {
       state: "SOLD_OUT",
       opensAtMs,
+      vipOpensAtMs,
       closesAtMs,
       opensAtIso: sched.opensAtIso,
+      vipOpensAtIso,
       closesAtIso: sched.closesAtIso,
       serviceDateLabel: sched.serviceDateLabel,
       isAcceptingOrders: false,
+      isVipEarlyWindow: false,
     };
   }
   if (drop.status === "CLOSED" || drop.status === "COMPLETED" || drop.status === "DRAFT") {
     return {
       state: "CLOSED",
       opensAtMs,
+      vipOpensAtMs,
       closesAtMs,
       opensAtIso: sched.opensAtIso,
+      vipOpensAtIso,
       closesAtIso: sched.closesAtIso,
       serviceDateLabel: sched.serviceDateLabel,
       isAcceptingOrders: false,
+      isVipEarlyWindow: false,
     };
   }
 
-  if (!Number.isNaN(opensAtMs) && nowMs < opensAtMs) {
+  if (!Number.isNaN(effectiveOpenMs) && nowMs < effectiveOpenMs) {
     return {
       state: "UPCOMING",
       opensAtMs,
+      vipOpensAtMs,
       closesAtMs,
       opensAtIso: sched.opensAtIso,
+      vipOpensAtIso,
       closesAtIso: sched.closesAtIso,
       serviceDateLabel: sched.serviceDateLabel,
       isAcceptingOrders: false,
+      isVipEarlyWindow: false,
     };
   }
   if (!Number.isNaN(closesAtMs) && nowMs >= closesAtMs) {
     return {
       state: "CLOSED",
       opensAtMs,
+      vipOpensAtMs,
       closesAtMs,
       opensAtIso: sched.opensAtIso,
+      vipOpensAtIso,
       closesAtIso: sched.closesAtIso,
       serviceDateLabel: sched.serviceDateLabel,
       isAcceptingOrders: false,
+      isVipEarlyWindow: false,
     };
   }
+
+  const isVipEarlyWindow =
+    Boolean(options?.vipEarlyAccess) &&
+    !Number.isNaN(opensAtMs) &&
+    nowMs >= vipOpensAtMs &&
+    nowMs < opensAtMs;
 
   return {
     state: "LIVE",
     opensAtMs,
+    vipOpensAtMs,
     closesAtMs,
     opensAtIso: sched.opensAtIso,
+    vipOpensAtIso,
     closesAtIso: sched.closesAtIso,
     serviceDateLabel: sched.serviceDateLabel,
     isAcceptingOrders: true,
+    isVipEarlyWindow,
   };
 }

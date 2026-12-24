@@ -11,10 +11,11 @@ import {
   saveStoreAsync,
 } from "@/lib/store";
 import { getStorageMode, writeWeeklyPeriodArchive } from "@/lib/persistence";
-import { isEmailConfigured } from "@/lib/email";
+import { isEmailConfigured, sendVipEmailBlast, VipBlastMode } from "@/lib/email";
 import { isAdminAuthenticated } from "@/lib/adminAuth";
 import { calculateExactCalories } from "@/lib/nutrition";
 import { getSquareConfig } from "@/lib/square";
+import { buildVipAccessUrl } from "@/lib/vipAccess";
 import {
   CustomerSummary,
   DropConfig,
@@ -165,6 +166,7 @@ function computeAdminSnapshot(store: DropStoreSnapshot) {
     storageMode: getStorageMode(),
     emailConfigured: isEmailConfigured(),
     squareConfigured: getSquareConfig().isConfigured,
+    vipAccessUrl: buildVipAccessUrl(store.drop.id),
     active_drop_id: store.active_drop_id,
     drops: [...store.drops].sort(
       (a, b) => new Date(b.service_date).getTime() - new Date(a.service_date).getTime()
@@ -733,7 +735,54 @@ export async function POST(req: NextRequest) {
         break;
       }
 
-      /* ---------------- WAITLIST CRUD ---------------- */
+      /* ---------------- WAITLIST CRUD & VIP EMAIL BLAST ---------------- */
+      case "SEND_VIP_EMAIL_BLAST": {
+        const mode = (["MENU_PREVIEW", "VIP_EARLY_ACCESS", "CUSTOM"].includes(body.mode)
+          ? body.mode
+          : "MENU_PREVIEW") as VipBlastMode;
+        const testOnly = Boolean(body.testOnly);
+        const customSubject =
+          typeof body.customSubject === "string" ? body.customSubject.trim().slice(0, 140) : undefined;
+        const customMessage =
+          typeof body.customMessage === "string" ? body.customMessage.trim().slice(0, 2000) : undefined;
+
+        const vipUrl = buildVipAccessUrl(store.drop.id);
+        const blastResult = await sendVipEmailBlast({
+          mode,
+          drop: store.drop,
+          menu: store.menu,
+          recipients: store.waitlist,
+          vipUrl,
+          customSubject,
+          customMessage,
+          testOnly,
+        });
+
+        if (!blastResult.ok) {
+          return NextResponse.json(
+            { error: blastResult.error || "Could not send VIP email blast." },
+            { status: 400, headers: NO_STORE_HEADERS }
+          );
+        }
+
+        if (!testOnly && blastResult.sentCount > 0) {
+          const stamp = new Date().toISOString();
+          store.waitlist.forEach((w) => {
+            if (w.status === "ACTIVE" && w.email) {
+              w.last_notified_at = stamp;
+            }
+          });
+          await saveStoreAsync(store);
+        }
+
+        return NextResponse.json(
+          {
+            ...computeAdminSnapshot(store),
+            blastResult,
+          },
+          { headers: NO_STORE_HEADERS }
+        );
+      }
       case "ADD_WAITLIST_ENTRY": {
         const w = body.subscriber || {};
         await addWaitlistSubscriber({

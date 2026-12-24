@@ -18,6 +18,7 @@ export async function POST(req: NextRequest) {
       postal_code,
       customer_notes,
       sms_opt_in,
+      vip_token,
       items,
     } = body;
 
@@ -41,6 +42,7 @@ export async function POST(req: NextRequest) {
       sms_opt_in: sms_opt_in !== false,
       payment_provider: "SQUARE",
       payment_status: "PENDING",
+      vip_token: typeof vip_token === "string" ? vip_token : undefined,
       items: Array.isArray(items) ? items : [],
     });
 

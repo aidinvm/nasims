@@ -17,6 +17,10 @@ Every production deployment to **https://nasims.ca** is tracked with an annotate
 
 ## Releases
 
+### `v2.4.0` — 2026-12-23 (1-Click VIP Email Blasts, Signed 1-Hour Early-Access Links & VIP CSV Export)
+- **Cryptographically Signed VIP 1-Hour Early-Access Links (`src/lib/vipAccess.ts`):** Generates per-drop HMAC-SHA256 private links (`https://nasims.ca/?vip=...`) that unlock ordering on both storefront and server-side checkout (`reserveAndCreateOrder`) exactly 1 hour before the public release (e.g., Wed 11:00 AM MST) while keeping public checkout locked until noon.
+- **1-Click VIP Email Blast Panel (`/admin` → Customers & VIPs):** Powered by Resend Batch API (`/emails/batch` from `orders@nasims.ca`) with 3 modes (`Tue 6 PM Menu Preview`, `Wed 11 AM VIP Early Access`, `Custom Note`), a `Send Test to My Inbox First` preview button, copyable private VIP link, automatic recipient deduplication, `last_notified_at` tracking, and 1-click **Export VIP CSV**.
+
 ### `v2.3.0` — 2026-12-23 (Pre-Launch Security, Checkout, Square Webhook & SEO Hardening Audit)
 - **Fixed Checkout Duplicate Pickup Slot Bug:** Fixed `CheckoutDrawer.tsx` Lunch/Dinner wave filtering (prioritizing `slot.wave` over `window_start`), added auto-sync for `selectedSlotId`, and fixed `CREATE_SLOT` default `window_start`/`window_end` for `DINNER` slots (`16:30–18:30`).
 - **Locked Down Endpoints & Webhooks:** Protected `POST /api/orders` behind admin auth (`401`), locked `/api/cron/drop-scheduler` against unauthenticated public hits (`401`), hardened Square webhook HMAC verification against buffer-length crashes and unsigned requests (`503`/`401`), wired automatic `sendOrderConfirmationEmails()` on Square `payment.completed`, marked uncharged preview checkouts `PENDING` instead of `PAID`, and added post-Square `?order=...&paid=1` confirmation banner on `LandingClient.tsx`.

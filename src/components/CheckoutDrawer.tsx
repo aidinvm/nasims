@@ -44,6 +44,7 @@ interface CheckoutDrawerProps {
   serviceDateLabel: string;
   slots: PickupSlot[];
   cart: CartEntry[];
+  vipToken?: string;
   onUpdateQty: (key: string, delta: number) => void;
   onClearCart: () => void;
   onOrderComplete: () => void;
@@ -56,6 +57,7 @@ export function CheckoutDrawer({
   serviceDateLabel,
   slots,
   cart,
+  vipToken,
   onUpdateQty,
   onClearCart,
   onOrderComplete,
@@ -175,6 +177,7 @@ export function CheckoutDrawer({
           postal_code: fulfillment === "ZONE_DELIVERY" ? postalCode : undefined,
           customer_notes: customerNotes,
           sms_opt_in: smsOptIn,
+          vip_token: vipToken,
           items: cart.map((c) => ({
             sku: c.item.sku,
             quantity: c.quantity,

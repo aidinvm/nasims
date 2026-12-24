@@ -1,5 +1,6 @@
 import { getStoreAsync } from "@/lib/store";
 import { isAdminAuthenticated } from "@/lib/adminAuth";
+import { verifyVipAccessToken } from "@/lib/vipAccess";
 import { LandingClient } from "@/components/LandingClient";
 import { ComingSoonCover } from "@/components/ComingSoonCover";
 
@@ -8,7 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function HomePage({
   searchParams,
 }: {
-  searchParams: Promise<{ preview?: string }>;
+  searchParams: Promise<{ preview?: string; vip?: string }>;
 }) {
   const store = await getStoreAsync();
   const params = await searchParams;
@@ -25,6 +26,9 @@ export default async function HomePage({
       />
     );
   }
+
+  const vipTokenValid = verifyVipAccessToken(store.drop.id, params?.vip);
+  const verifiedVipToken = vipTokenValid ? params?.vip?.trim() : undefined;
 
   const activeSlots = store.slots.filter(
     (s) => s.drop_id === store.active_drop_id && s.tier === "KITCHEN_PICKUP" && !s.is_hidden
@@ -51,6 +55,7 @@ export default async function HomePage({
           .sort((a, b) => a.sort_order - b.sort_order)}
         initialSlots={pool}
         initialWaitlistCount={store.waitlist.filter((w) => w.status === "ACTIVE").length}
+        initialVipToken={verifiedVipToken}
       />
     </>
   );

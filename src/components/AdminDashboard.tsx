@@ -10,6 +10,7 @@ import {
   Calendar,
   CheckCircle2,
   ChefHat,
+  Copy,
   Database,
   Download,
   Edit3,
@@ -17,6 +18,7 @@ import {
   EyeOff,
   LayoutDashboard,
   LogOut,
+  Mail,
   MapPin,
   Navigation,
   Package,
@@ -25,6 +27,7 @@ import {
   RefreshCw,
   Save,
   Search,
+  Send,
   ShoppingBag,
   Trash2,
   Upload,
@@ -66,6 +69,7 @@ interface AdminSnapshot {
   storageMode: "VERCEL_BLOB_PRIVATE" | "LOCAL_FILE";
   emailConfigured: boolean;
   squareConfigured?: boolean;
+  vipAccessUrl?: string;
   active_drop_id: string;
   drops: DropConfig[];
   drop: DropConfig;
@@ -239,11 +243,17 @@ export function AdminDashboard() {
   const [mActive, setMActive] = useState(true);
   const [mProteinChoices, setMProteinChoices] = useState(false);
 
-  // Waitlist add form
+  // Waitlist add form & VIP Email Blast composer
   const [newWlName, setNewWlName] = useState("");
   const [newWlPhone, setNewWlPhone] = useState("");
   const [newWlEmail, setNewWlEmail] = useState("");
   const [newWlZone, setNewWlZone] = useState("NW");
+  const [blastMode, setBlastMode] = useState<"MENU_PREVIEW" | "VIP_EARLY_ACCESS" | "CUSTOM">(
+    "MENU_PREVIEW"
+  );
+  const [blastSubject, setBlastSubject] = useState("");
+  const [blastMessage, setBlastMessage] = useState("");
+  const [vipUrlCopied, setVipUrlCopied] = useState(false);
 
   const showToast = (msg: string, type: "ok" | "err" = "ok") => {
     setToast({ type, msg });
@@ -685,6 +695,96 @@ export function AdminDashboard() {
     a.download = `nasims-orders-${resolvedPeriodId}-${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  function exportWaitlistCsv() {
+    if (!data) return;
+    const header = ["VIP #", "First Name", "Phone", "Email", "Zone", "Status", "Joined", "Last Notified"];
+    const rows = data.waitlist.map((w) => [
+      `#${w.vip_number}`,
+      w.first_name || "",
+      w.phone_e164,
+      w.email || "",
+      w.preferred_zone,
+      w.status,
+      w.created_at,
+      w.last_notified_at || "",
+    ]);
+    const csv = [header, ...rows]
+      .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `nasims-vip-list-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  async function handleSendVipBlast(testOnly: boolean) {
+    if (!data) return;
+    const activeEmailCount = data.waitlist.filter(
+      (w) => w.status === "ACTIVE" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((w.email || "").trim())
+    ).length;
+
+    if (!testOnly) {
+      if (activeEmailCount === 0) {
+        showToast("No active VIP subscribers with valid emails to notify yet.", "err");
+        return;
+      }
+      const modeName =
+        blastMode === "MENU_PREVIEW"
+          ? "Tuesday Menu Preview"
+          : blastMode === "VIP_EARLY_ACCESS"
+          ? "Wednesday 11 AM VIP Early-Access Link"
+          : "Custom VIP Announcement";
+      if (
+        !window.confirm(
+          `Send "${modeName}" email blast from orders@nasims.ca to ${activeEmailCount} active VIP subscriber(s)?`
+        )
+      ) {
+        return;
+      }
+    }
+
+    setBusy(true);
+    try {
+      const res = await fetch("/api/admin", {
+        method: "POST",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "SEND_VIP_EMAIL_BLAST",
+          mode: blastMode,
+          customSubject: blastSubject.trim() || undefined,
+          customMessage: blastMessage.trim() || undefined,
+          testOnly,
+        }),
+      });
+      const json = await res.json();
+      if (res.status === 401) {
+        window.location.reload();
+        return;
+      }
+      if (!res.ok) {
+        showToast(json.error || "Email blast failed.", "err");
+        return;
+      }
+      setData(json);
+      const sent = json.blastResult?.sentCount ?? 0;
+      const failed = json.blastResult?.failedCount ?? 0;
+      showToast(
+        testOnly
+          ? "Sent [TEST PREVIEW] email to your owner inbox — check Gmail!"
+          : `VIP Email Blast sent to ${sent} subscriber(s)${failed > 0 ? ` (${failed} failed)` : ""}!`,
+        failed > 0 && sent === 0 ? "err" : "ok"
+      );
+    } catch {
+      showToast("Network error while sending VIP email blast.", "err");
+    } finally {
+      setBusy(false);
+    }
   }
 
   function exportJsonBackup() {
@@ -2705,9 +2805,123 @@ export function AdminDashboard() {
             </div>
 
             <div className="grid gap-6 lg:grid-cols-2">
-              {/* Waitlist */}
+              {/* Waitlist + 1-Click VIP Email Blast */}
               <div className="space-y-4 rounded-2xl border border-[#F6F1E9]/10 bg-[#2B3529] p-5">
-                <h3 className="text-lg font-extrabold">VIP Waitlist ({data.waitlist.length})</h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-lg font-extrabold">
+                    VIP Email &amp; Waitlist ({data.waitlist.length})
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={exportWaitlistCsv}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2B660]/40 bg-[#1F1D1B] px-3 py-1.5 text-xs font-bold text-[#E2B660] hover:bg-[#E2B660]/15"
+                  >
+                    <Download className="h-3.5 w-3.5" /> Export VIP CSV
+                  </button>
+                </div>
+
+                {/* 1-CLICK VIP EMAIL BLAST PANEL (RESEND) */}
+                <div className="space-y-3 rounded-2xl border border-[#E2B660]/35 bg-[#1F1D1B] p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#E2B660]">
+                      <Mail className="h-3.5 w-3.5" />
+                      1-Click VIP Email Blast (orders@nasims.ca)
+                    </p>
+                    <span className="text-[11px] font-semibold text-[#F6F1E9]/70">
+                      {
+                        data.waitlist.filter(
+                          (w) =>
+                            w.status === "ACTIVE" &&
+                            /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((w.email || "").trim())
+                        ).length
+                      }{" "}
+                      active emails
+                    </span>
+                  </div>
+
+                  {/* Private 1-Hour Early Access VIP Link */}
+                  {data.vipAccessUrl && (
+                    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#F6F1E9]/10 bg-[#2B3529] px-3 py-2 text-[11px]">
+                      <span className="font-bold text-[#E2B660]">Private VIP Link (1 Hr Early):</span>
+                      <code className="flex-1 truncate text-[#F6F1E9]/85">{data.vipAccessUrl}</code>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(data.vipAccessUrl || "");
+                          setVipUrlCopied(true);
+                          setTimeout(() => setVipUrlCopied(false), 2000);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#1F1D1B] px-2.5 py-1 font-bold text-[#E2B660] hover:bg-[#E2B660] hover:text-[#1F1D1B]"
+                      >
+                        <Copy className="h-3 w-3" />
+                        {vipUrlCopied ? "Copied!" : "Copy"}
+                      </button>
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3">
+                    {(
+                      [
+                        { id: "MENU_PREVIEW", label: "Tue 6 PM Menu Preview" },
+                        { id: "VIP_EARLY_ACCESS", label: "Wed 11 AM VIP Open" },
+                        { id: "CUSTOM", label: "Custom Note" },
+                      ] as const
+                    ).map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setBlastMode(m.id)}
+                        className={`rounded-xl px-2.5 py-2 text-[11px] font-bold transition ${
+                          blastMode === m.id
+                            ? "bg-[#E2B660] text-[#1F1D1B]"
+                            : "border border-[#F6F1E9]/15 bg-[#2B3529] text-[#F6F1E9]/80 hover:border-[#E2B660]"
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <input
+                    type="text"
+                    placeholder="Optional custom subject (leave blank for automatic subject)"
+                    value={blastSubject}
+                    onChange={(e) => setBlastSubject(e.target.value)}
+                    className="w-full rounded-xl border border-[#F6F1E9]/15 bg-[#2B3529] px-3 py-2 text-xs outline-none focus:border-[#E2B660]"
+                  />
+                  <textarea
+                    rows={2}
+                    placeholder={
+                      blastMode === "CUSTOM"
+                        ? "Write your VIP announcement message here..."
+                        : "Optional personal note from Mom, Dad & Aidin (added above the menu)..."
+                    }
+                    value={blastMessage}
+                    onChange={(e) => setBlastMessage(e.target.value)}
+                    className="w-full rounded-xl border border-[#F6F1E9]/15 bg-[#2B3529] px-3 py-2 text-xs outline-none focus:border-[#E2B660]"
+                  />
+
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      disabled={busy || !data.emailConfigured}
+                      onClick={() => handleSendVipBlast(true)}
+                      className="flex-1 rounded-xl border border-[#E2B660]/45 bg-[#2B3529] px-3 py-2.5 text-xs font-bold text-[#E2B660] hover:bg-[#E2B660]/15 disabled:opacity-50"
+                    >
+                      Send Test to My Inbox First
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy || !data.emailConfigured}
+                      onClick={() => handleSendVipBlast(false)}
+                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#C85A32] px-3 py-2.5 text-xs font-bold text-white hover:bg-[#A94724] disabled:opacity-50"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      Send Blast to All VIPs
+                    </button>
+                  </div>
+                </div>
+
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();

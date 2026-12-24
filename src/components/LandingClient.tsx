@@ -35,6 +35,7 @@ interface LandingClientProps {
   initialMenu: MenuItem[];
   initialSlots: PickupSlot[];
   initialWaitlistCount: number;
+  initialVipToken?: string;
 }
 
 function buildFaqs(weeklyBoxCap: number, startingPerPerson: string) {
@@ -71,11 +72,13 @@ export function LandingClient({
   initialMenu,
   initialSlots,
   initialWaitlistCount,
+  initialVipToken,
 }: LandingClientProps) {
   const [drop, setDrop] = useState<DropConfig>(initialDrop);
   const [menu, setMenu] = useState<MenuItem[]>(initialMenu);
   const [slots, setSlots] = useState<PickupSlot[]>(initialSlots);
   const [waitlistCount, setWaitlistCount] = useState<number>(initialWaitlistCount);
+  const hasVipPass = Boolean(initialVipToken);
 
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   useEffect(() => {
@@ -84,12 +87,13 @@ export function LandingClient({
   }, []);
 
   const windowInfo = useMemo(
-    () => getEffectiveStoreState(drop, nowMs),
-    [drop, nowMs]
+    () => getEffectiveStoreState(drop, nowMs, { vipEarlyAccess: hasVipPass }),
+    [drop, nowMs, hasVipPass]
   );
   const isLive = windowInfo.isAcceptingOrders;
   const isUpcoming = windowInfo.state === "UPCOMING";
   const isSoldOut = windowInfo.state === "SOLD_OUT";
+  const isVipEarlyWindow = windowInfo.isVipEarlyWindow;
   const activeServiceLabel = windowInfo.serviceDateLabel;
 
   const [categoryFilter, setCategoryFilter] = useState<"ALL" | MenuCategory>("ALL");
@@ -346,6 +350,20 @@ export function LandingClient({
         </div>
       )}
 
+      {/* VIP 1-HOUR EARLY ACCESS ACTIVE RIBBON */}
+      {hasVipPass && (
+        <div className="border-b border-[#E2B660]/40 bg-[#C9963B] px-4 py-2 text-center text-xs font-extrabold text-[#1F1D1B]">
+          <span className="inline-flex items-center gap-1.5">
+            <Sparkles className="h-3.5 w-3.5" />
+            {isVipEarlyWindow
+              ? "VIP 1-Hour Early Access UNLOCKED — Ordering Live Now Before Public Noon Release!"
+              : isUpcoming
+              ? "VIP Pass Recognized — Your Private Ordering Unlocks 1 Hour Early (Wed 11:00 AM MST)!"
+              : "VIP Pass Active — Welcome Back to Nasim’s Calgary!"}
+          </span>
+        </div>
+      )}
+
       {/* SLIM CATERING / TEAM ORDER UTILITY BAR */}
       <div className="border-b border-[#F6F1E9]/10 bg-[#1F1D1B] px-4 py-2 text-center text-xs text-[#F6F1E9]/85">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-3 gap-y-1">
@@ -471,11 +489,21 @@ export function LandingClient({
             {/* Countdown + Honest Status */}
             <div className="space-y-3">
               <CountdownPill
-                targetIso={isLive ? windowInfo.closesAtIso : windowInfo.opensAtIso}
+                targetIso={
+                  isLive
+                    ? windowInfo.closesAtIso
+                    : hasVipPass
+                    ? windowInfo.vipOpensAtIso
+                    : windowInfo.opensAtIso
+                }
                 fallbackDay={isLive ? "FRI" : "WED"}
                 labelPrefix={
-                  isLive
+                  isVipEarlyWindow
+                    ? "VIP EARLY ACCESS OPEN • PUBLIC OPENS AT NOON"
+                    : isLive
                     ? "48-HR WINDOW CLOSES FRI 12:00 PM MST"
+                    : hasVipPass
+                    ? "YOUR VIP 1-HR EARLY ACCESS OPENS WED 11:00 AM MST"
                     : "NEXT 48-HR DROP OPENS WED 12:00 PM MST"
                 }
               />
@@ -1385,6 +1413,7 @@ export function LandingClient({
         serviceDateLabel={activeServiceLabel}
         slots={slots}
         cart={cart}
+        vipToken={initialVipToken}
         onUpdateQty={updateCartQty}
         onClearCart={() => setCart([])}
         onOrderComplete={refreshLiveDrop}
